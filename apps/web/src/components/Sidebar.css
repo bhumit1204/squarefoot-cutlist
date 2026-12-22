@@ -1,0 +1,90 @@
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.sidebar__brand {
+  padding: 0 var(--space-3) var(--space-5);
+}
+
+.sidebar__list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sidebar__link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.sidebar__link:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.sidebar__link--active,
+.sidebar__link--active:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.sidebar__note {
+  margin-top: auto;
+  padding: var(--space-4) var(--space-3) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* Top bar. Keep this width the same as in AppLayout.css. */
+@media (max-width: 960px) {
+  .sidebar {
+    z-index: 1;
+    height: auto;
+    padding: var(--space-3) var(--space-5) var(--space-2);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sidebar__brand {
+    padding: 0 0 var(--space-2);
+  }
+
+  .sidebar__nav {
+    /* Room for the focus ring, which scrolling would cut off */
+    margin: 0 calc(-1 * var(--space-3));
+    padding: var(--space-1);
+    overflow-x: auto;
+  }
+
+  .sidebar__list {
+    display: flex;
+  }
+
+  .sidebar__note {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-5);
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .sidebar__note {
+    display: none;
+  }
+}

@@ -1,0 +1,21 @@
+.print-header {
+  display: none;
+}
+
+@media print {
+  .print-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-5);
+    margin-bottom: var(--space-5);
+    padding-bottom: var(--space-3);
+    border-bottom: 2px solid var(--color-accent);
+  }
+
+  .print-header__address {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    text-align: right;
+  }
+}

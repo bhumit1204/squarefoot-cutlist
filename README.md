@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo. So far it has the calculation library, `packages/core`: data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. It has its layout, navigation and styling so far, and the screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -8,8 +8,10 @@ Needs Node 22 or newer and pnpm 10.
 
 ```bash
 pnpm install
+pnpm dev        # web app at http://localhost:5173
 pnpm test
 pnpm typecheck
+pnpm build      # client build in apps/web/dist
 ```
 
 `packages/core` is plain TypeScript with no React or browser code, so that Electron and React Native can use it later. Lengths are whole mm, money is whole paise, and edge band thickness is whole microns.
@@ -19,8 +21,19 @@ pnpm typecheck
 - [x] a. Core types, product formulas, tests
 - [x] b. Sheet optimizer
 - [x] c. Costing and GST
-- [ ] d. Design tokens and app layout
+- [x] d. Design tokens and app layout
 - [ ] e. Web screens and printing
+
+## Styling
+
+Plain CSS, all under `apps/web/src`.
+
+- `styles/tokens.css` holds every colour, size, space and shadow. Change it to restyle the whole app.
+- `styles/base.css` has the reset, typography and layout helpers, and `styles/print.css` the shared print rules.
+- Each component has its own `.css` file beside it, with BEM-style class names.
+- The Style guide page shows the shared components together. It appears with `pnpm dev` only, not in the client build.
+- The logo is text for now. `components/Logo.tsx` explains how to swap in an image.
+- The sidebar becomes a top bar at 960px and below. CSS variables don't work in media queries, so that width is written in both `Sidebar.css` and `AppLayout.css`.
 
 ## Sheet optimizer
 

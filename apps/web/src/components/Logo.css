@@ -1,0 +1,19 @@
+.logo {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+}
+
+.logo__name {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+
+.logo__suffix {
+  color: var(--color-text);
+  font-weight: var(--font-weight-normal);
+}
+
+.logo__image {
+  display: block;
+  height: 32px;
+}

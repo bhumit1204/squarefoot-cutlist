@@ -1,0 +1,32 @@
+/* Shared print rules. Add .no-print to anything that shouldn't be on paper. */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  :root {
+    --color-page: #ffffff;
+    --shadow-card: none;
+  }
+
+  body {
+    font-size: 10pt;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .card,
+  .stat-card,
+  tr {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}

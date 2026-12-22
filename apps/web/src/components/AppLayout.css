@@ -1,0 +1,47 @@
+.app-layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-layout__main {
+  min-width: 0;
+  padding: var(--space-6);
+}
+
+/* Focused by code after a page change, so a ring around the whole page isn't useful. */
+.app-layout__main:focus {
+  outline: none;
+}
+
+.app-layout__content {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+/* Keep this width the same as in Sidebar.css. */
+@media (max-width: 960px) {
+  .app-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .app-layout__main {
+    padding: var(--space-5);
+  }
+}
+
+@media print {
+  .app-layout {
+    display: block;
+    min-height: 0;
+  }
+
+  .app-layout__main {
+    padding: 0;
+  }
+
+  .app-layout__content {
+    max-width: none;
+  }
+}
