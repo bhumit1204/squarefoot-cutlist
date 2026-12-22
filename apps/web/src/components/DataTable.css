@@ -1,0 +1,53 @@
+.data-table {
+  position: relative;
+  /* Room for the focus ring, which scrolling would cut off */
+  margin: 0 calc(-1 * var(--space-1)) var(--space-2);
+  padding: 0 var(--space-1) var(--space-1);
+  overflow-x: auto;
+}
+
+.data-table__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table__heading {
+  padding: 0 var(--space-2) var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.data-table__heading--narrow {
+  width: 76px;
+}
+
+.data-table__heading--wide {
+  min-width: 160px;
+}
+
+.data-table__heading--numeric {
+  text-align: right;
+}
+
+.data-table td {
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  vertical-align: top;
+}
+
+.data-table td:last-child,
+.data-table__heading:last-child {
+  padding-right: 0;
+}
+
+/* Tighter than in forms, so that wide tables still fit on a tablet */
+.data-table .field__control {
+  min-width: 64px;
+  padding: var(--space-2);
+}
+
+.data-table .button {
+  padding: 0 var(--space-2);
+}

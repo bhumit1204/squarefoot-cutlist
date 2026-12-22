@@ -4,6 +4,8 @@ export { calculateCost } from './costing/cost';
 export { edgeBandLengths } from './costing/edgeBand';
 export { splitGst } from './costing/gst';
 export { quotationAmounts } from './costing/quotation';
+export { formatDecimal, parseDecimal } from './decimal';
+export { GST_STATES } from './gstStates';
 export { cutSize } from './cutSize';
 export { optimize } from './optimizer/optimize';
 export { buildHardware, buildPanels, hingesForDoor } from './products/build';

@@ -1,0 +1,5 @@
+.hinges-card__rest {
+  font-size: var(--font-size-sm);
+  line-height: var(--control-height);
+  text-align: right;
+}

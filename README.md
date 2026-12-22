@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. It has its layout, navigation and styling so far, and the screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. The Settings screen works. The other screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -23,6 +23,18 @@ pnpm build      # client build in apps/web/dist
 - [x] c. Costing and GST
 - [x] d. Design tokens and app layout
 - [ ] e. Web screens and printing
+  - [x] Settings
+  - [ ] Job
+  - [ ] Cut list
+  - [ ] Sheet layout
+  - [ ] Quotation
+  - [ ] Printing
+
+## Settings screen
+
+Changes are saved as you type, in this browser only (`localStorage`). Another browser or computer starts with the samples, and so does this one after **Reset to samples** or clearing site data. An entry that isn't valid shows an error, and the last good value stays in use.
+
+At least one sheet material, edge band, hinge, handle and hanging rod must remain, because the product templates need them.
 
 ## Styling
 
@@ -63,12 +75,13 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Edge band is charged by finished length, with nothing added for trimming waste.
 - Front area is width × height, rounded to 0.01 sq.ft. for each unit. Labour per sq.ft. uses the same area.
 - CGST and SGST are each worked out at half the GST rate and rounded to the paisa, so they are always equal.
+- Union territories without their own legislature are billed with SGST, not UTGST.
 - Bills are rounded to the nearest rupee, shown as a round-off line.
 - The hanging rod is the full width of its bay and is priced per metre.
 
 ## Sample values to replace
 
-All of these are in `packages/core/src/sampleSettings.ts`.
+Change these on the Settings screen. The starting values are in `packages/core/src/sampleSettings.ts`.
 
 | Group | Values |
 |---|---|

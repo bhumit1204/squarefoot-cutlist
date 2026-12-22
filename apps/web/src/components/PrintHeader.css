@@ -13,9 +13,14 @@
     border-bottom: 2px solid var(--color-accent);
   }
 
-  .print-header__address {
+  .print-header__details {
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
     text-align: right;
+  }
+
+  .print-header__address {
+    /* Keep the line breaks typed in Settings */
+    white-space: pre-line;
   }
 }
