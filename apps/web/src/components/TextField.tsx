@@ -14,7 +14,7 @@ interface Props extends FieldProps {
 /** If the text is required, passes it on only when it isn't blank. */
 export function TextField({ value, onChange, required, rows = 1, selectOnMount, ...field }: Props) {
   const [text, setText] = useState(value);
-  const error = required && !text.trim() ? `Enter a name. Still using ${value}.` : null;
+  const error = required && !text.trim() ? `This can’t be blank. Still using ${value}.` : null;
   const change = (next: string) => {
     setText(next);
     if (!required || next.trim()) onChange(next.trim());

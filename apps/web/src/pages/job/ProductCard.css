@@ -1,0 +1,17 @@
+.product-card__more {
+  margin-top: var(--space-4);
+}
+
+.product-card__more-title {
+  width: fit-content;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.product-card__problem {
+  margin-bottom: var(--space-4);
+}

@@ -1,4 +1,4 @@
-import { Button } from '../../components/Button';
+import { Button } from './Button';
 
 /** @param keepReason why the item can't be deleted, if it can't */
 export function DeleteButton({ name, keepReason, onClick }: {

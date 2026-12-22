@@ -38,7 +38,7 @@ function checkedLayout(product: Product, settings: Settings): ProductLayout {
   const parts = layout.parts.filter((part) => part.quantity > 0);
   for (const part of parts) {
     if (part.length <= 0 || part.width <= 0) {
-      throw new Error(`${product.name}: too small, ${part.name} would be ${part.length} × ${part.width} mm`);
+      throw new Error(`${product.name}: too small, there is no room for this part: ${part.name}`);
     }
   }
   return { ...layout, parts };

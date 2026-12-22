@@ -195,7 +195,8 @@ export interface HardwareUse {
 
 export interface Order extends BaseRecord {
   number: string;
-  customerId: string;
+  /** null until a customer is chosen. */
+  customerId: string | null;
   products: Product[];
   panels: Panel[];
   extraHardware: HardwareUse[];

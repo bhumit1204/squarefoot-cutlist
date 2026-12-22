@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. The Settings screen works. The other screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. The Settings and Job screens work. The other screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -24,7 +24,7 @@ pnpm build      # client build in apps/web/dist
 - [x] d. Design tokens and app layout
 - [ ] e. Web screens and printing
   - [x] Settings
-  - [ ] Job
+  - [x] Job
   - [ ] Cut list
   - [ ] Sheet layout
   - [ ] Quotation
@@ -35,6 +35,12 @@ pnpm build      # client build in apps/web/dist
 Changes are saved as you type, in this browser only (`localStorage`). Another browser or computer starts with the samples, and so does this one after **Reset to samples** or clearing site data. An entry that isn't valid shows an error, and the last good value stays in use.
 
 At least one sheet material, edge band, hinge, handle and hanging rod must remain, because the product templates need them.
+
+## Job screen
+
+It opens with a sample job and three sample customers from `packages/core/src/sampleJob.ts`. One job is kept at a time, so **New job** replaces it. Saved orders come in phase 3.
+
+A job keeps its own copy of the settings, so changing a price doesn't alter a quote you have already made. When the settings have changed, a notice on the job offers to update it. If something the job uses was deleted, the job asks for a new choice.
 
 ## Styling
 

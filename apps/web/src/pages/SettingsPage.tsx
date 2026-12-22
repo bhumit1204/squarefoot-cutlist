@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { useSettings } from '../state/SettingsContext';
 import { CompanyCard } from './settings/CompanyCard';
@@ -29,11 +29,7 @@ export function SettingsPage() {
         description="Materials, rates and rules. Changes are saved as you type, in this browser only."
         actions={<Button onClick={resetAll}>Reset to samples</Button>}
       />
-      {!saved && (
-        <p role="alert">
-          <Badge tone="error">This browser isn’t saving changes. They will be lost when you close the page.</Badge>
-        </p>
-      )}
+      <SaveWarning saved={saved} />
       <Fragment key={resets}>
         <MaterialsCard />
         <EdgeBandsCard />

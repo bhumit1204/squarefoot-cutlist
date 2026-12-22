@@ -5,7 +5,7 @@ import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { NumberField } from '../../components/NumberField';
 import { useSettings } from '../../state/SettingsContext';
-import { DeleteButton } from './DeleteButton';
+import { DeleteButton } from '../../components/DeleteButton';
 import './HingesCard.css';
 
 const COLUMNS: Column[] = [

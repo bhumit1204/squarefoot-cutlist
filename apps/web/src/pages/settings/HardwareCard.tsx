@@ -7,7 +7,7 @@ import { NumberField } from '../../components/NumberField';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useSettings } from '../../state/SettingsContext';
-import { DeleteButton } from './DeleteButton';
+import { DeleteButton } from '../../components/DeleteButton';
 import { PRICE } from './limits';
 import { useListEditor } from './useListEditor';
 

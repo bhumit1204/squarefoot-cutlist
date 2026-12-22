@@ -4,13 +4,16 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/base.css';
 import { App } from './App';
+import { JobProvider } from './state/JobContext';
 import { SettingsProvider } from './state/SettingsContext';
 import './styles/print.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SettingsProvider>
-      <App />
+      <JobProvider>
+        <App />
+      </JobProvider>
     </SettingsProvider>
   </StrictMode>,
 );

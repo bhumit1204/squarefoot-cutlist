@@ -1,31 +1,63 @@
-import { sampleSettings, type Settings } from '@squarefoot/core';
+import {
+  sampleCustomers, sampleOrder, sampleSettings, type Customer, type Order, type Settings,
+} from '@squarefoot/core';
 
 /** Raise the number if saved data can no longer be read by the app. */
 const SETTINGS_KEY = 'squarefoot.settings.v1';
+const JOB_KEY = 'squarefoot.job.v1';
 
-/** Saved settings, or the samples if nothing usable is saved. */
-export function loadSettings(): Settings {
+export interface JobData {
+  customers: Customer[];
+  order: Order;
+}
+
+/** null if nothing is saved, or what is saved can't be read. */
+function read<T>(key: string): Partial<T> | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Settings | null;
-    if (!saved || !Array.isArray(saved.materials)) return sampleSettings;
-    // The samples fill in any setting that was added to the app after the data was saved.
-    return {
-      ...sampleSettings,
-      ...saved,
-      rules: { ...sampleSettings.rules, ...saved.rules },
-      company: { ...sampleSettings.company, ...saved.company },
-    };
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<T> | null;
   } catch {
-    return sampleSettings;
+    return null;
   }
 }
 
 /** Returns false if the browser won't save, for example because storage is full or blocked. */
-export function saveSettings(settings: Settings): boolean {
+function write(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
 }
+
+/** The samples fill in any setting that was added to the app after the data was saved. */
+function fillSettings(saved: Partial<Settings> | null | undefined): Settings {
+  if (!saved || !Array.isArray(saved.materials)) return sampleSettings;
+  return {
+    ...sampleSettings,
+    ...saved,
+    rules: { ...sampleSettings.rules, ...saved.rules },
+    company: { ...sampleSettings.company, ...saved.company },
+  };
+}
+
+/** Saved settings, or the samples if nothing usable is saved. */
+export const loadSettings = (): Settings => fillSettings(read<Settings>(SETTINGS_KEY));
+export const saveSettings = (settings: Settings): boolean => write(SETTINGS_KEY, settings);
+
+/** The saved customers and job, or the samples if nothing usable is saved. */
+export function loadJob(): JobData {
+  const saved = read<JobData>(JOB_KEY);
+  const order = saved?.order;
+  if (
+    !saved || !order || !Array.isArray(saved.customers) || !Array.isArray(order.products) ||
+    !Array.isArray(order.panels) || !Array.isArray(order.extraHardware)
+  ) {
+    return { customers: sampleCustomers, order: sampleOrder };
+  }
+  return {
+    customers: saved.customers,
+    order: { ...order, settingsSnapshot: fillSettings(order.settingsSnapshot) },
+  };
+}
+export const saveJob = (job: JobData): boolean => write(JOB_KEY, job);

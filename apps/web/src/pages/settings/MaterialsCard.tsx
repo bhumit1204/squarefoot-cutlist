@@ -6,7 +6,7 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { NumberField } from '../../components/NumberField';
 import { TextField } from '../../components/TextField';
 import { useSettings } from '../../state/SettingsContext';
-import { DeleteButton } from './DeleteButton';
+import { DeleteButton } from '../../components/DeleteButton';
 import { PRICE, SHEET_SIZE, SHEET_THICKNESS } from './limits';
 import { useListEditor } from './useListEditor';
 
