@@ -1,0 +1,38 @@
+.icon {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  place-items: center;
+}
+
+.icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.icon--blue {
+  background: var(--color-icon-blue-soft);
+  color: var(--color-icon-blue);
+}
+
+.icon--green {
+  background: var(--color-icon-green-soft);
+  color: var(--color-icon-green);
+}
+
+.icon--amber {
+  background: var(--color-icon-amber-soft);
+  color: var(--color-icon-amber);
+}
+
+.icon--violet {
+  background: var(--color-icon-violet-soft);
+  color: var(--color-icon-violet);
+}

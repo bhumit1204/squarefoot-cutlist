@@ -7,21 +7,38 @@
   color-scheme: light;
 
   /* Surfaces and lines */
-  --color-page: #f6f7f9;
+  --color-page: #efebe3;
   --color-surface: #ffffff;
-  --color-surface-hover: #eef0f3;
-  --color-border: #dfe3e8;
-  --color-border-strong: #808a98;
+  --color-surface-hover: #f3f0ea;
+  --color-border: #ddd6c9;
+  --color-border-strong: #7f7a6f;
 
   /* Text */
   --color-text: #18202b;
-  --color-text-muted: #5b6573;
+  --color-text-muted: #5c5a54;
   --color-text-on-accent: #ffffff;
 
   /* Brand accent */
-  --color-accent: #2456c6;
-  --color-accent-hover: #1c459f;
-  --color-accent-soft: #eaf0fc;
+  --color-accent: #0b6b58;
+  --color-accent-hover: #085546;
+  --color-accent-soft: #e0f1ec;
+
+  /* Sidebar */
+  --color-sidebar: #10332d;
+  --color-sidebar-text: #bfd3cd;
+  --color-sidebar-hover: #1b473f;
+  --color-sidebar-active: #0f7f69;
+  --color-sidebar-brand: #f0b860;
+
+  /* Icons in the summary cards, each on its soft shade */
+  --color-icon-blue: #1f5fc4;
+  --color-icon-blue-soft: #e0ebfd;
+  --color-icon-green: #1c7a45;
+  --color-icon-green-soft: #dff3e6;
+  --color-icon-amber: #9a5b00;
+  --color-icon-amber-soft: #fdeccb;
+  --color-icon-violet: #6440c4;
+  --color-icon-violet-soft: #ebe4fc;
 
   /* Status. The soft shades are backgrounds for text in the main shade. */
   --color-success: #1e7f43;
@@ -33,7 +50,7 @@
   --color-error-soft: #fcebea;
 
   /* Sheet drawings: waste, between and around the panels */
-  --color-sheet-waste: #dfe3e8;
+  --color-sheet-waste: #e2ddd3;
 
   /*
    * One colour per product in the drawings, in this order. Neighbours stay apart for
@@ -47,7 +64,7 @@
   --color-product-6: #008a17;
   --color-product-7: #6a4ce2;
   --color-product-8: #ec4647;
-  --color-product-other: #808a98;
+  --color-product-other: #7f7a6f;
 
   /* Across the quotation and bill */
   --color-watermark: rgb(179 38 30 / 0.13);
@@ -59,6 +76,8 @@
   --font-size-md: 1rem; /* 16px */
   --font-size-lg: 1.25rem; /* 20px */
   --font-size-xl: 1.75rem; /* 28px */
+  --font-size-2xl: 2.125rem; /* 34px */
+  --font-weight-heavy: 750;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-bold: 650;

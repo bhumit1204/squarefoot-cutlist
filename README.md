@@ -29,7 +29,7 @@ pnpm build      # client build in apps/web/dist
   - [x] Sheet layout
   - [x] Quotation
   - [x] Printing
-- [ ] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
+- [x] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
 
 ## Getting around
 
@@ -80,7 +80,7 @@ Each product has a front view sketch that follows its sizes. Dashed lines are sh
 
 Plain CSS, all under `apps/web/src`.
 
-- `styles/tokens.css` holds every colour, size, space and shadow. Change it to restyle the whole app.
+- `styles/tokens.css` holds every colour, size, space and shadow. Change it to restyle the whole app, including the printouts. The palette is deep green with warm neutrals.
 - `styles/base.css` has the reset, typography and layout helpers, and `styles/print.css` the shared print rules.
 - Each component has its own `.css` file beside it, with BEM-style class names.
 - The Style guide page shows the shared components together. It appears with `pnpm dev` only, not in the client build.

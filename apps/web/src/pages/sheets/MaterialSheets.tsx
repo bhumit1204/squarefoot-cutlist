@@ -35,9 +35,9 @@ export function MaterialSheets({ usage, sheets, order }: Props) {
       }
     >
       <div className="card-grid material-sheets__stats">
-        <StatCard label="Sheets" value={String(usage.sheets)} />
-        <StatCard label="Used for panels" value={percent(usage.utilisation)} />
-        <StatCard label="Wastage" value={percent(usage.wastage)} note={`${percent(usage.usableOffcuts)} is usable offcuts`} />
+        <StatCard label="Sheets" icon="sheets" tone="blue" value={String(usage.sheets)} />
+        <StatCard label="Used for panels" icon="used" tone="green" value={percent(usage.utilisation)} />
+        <StatCard label="Wastage" icon="wastage" tone="amber" value={percent(usage.wastage)} note={`${percent(usage.usableOffcuts)} is usable offcuts`} />
       </div>
       <ol className="material-sheets__list">
         {sheets.map((sheet) => (

@@ -76,3 +76,19 @@
 .style-guide__swatch--error-soft {
   background: var(--color-error-soft);
 }
+
+.style-guide__swatch--sidebar {
+  background: var(--color-sidebar);
+}
+
+.style-guide__swatch--sidebar-hover {
+  background: var(--color-sidebar-hover);
+}
+
+.style-guide__swatch--sidebar-active {
+  background: var(--color-sidebar-active);
+}
+
+.style-guide__swatch--sidebar-brand {
+  background: var(--color-sidebar-brand);
+}

@@ -8,6 +8,7 @@ import './StyleGuidePage.css';
 const COLOURS = [
   'page', 'surface', 'surface-hover', 'border', 'border-strong', 'text', 'text-muted',
   'accent', 'accent-hover', 'accent-soft',
+  'sidebar', 'sidebar-hover', 'sidebar-active', 'sidebar-brand',
   'success', 'success-soft', 'warning', 'warning-soft', 'error', 'error-soft',
 ];
 
@@ -26,9 +27,9 @@ export function StyleGuidePage() {
         }
       />
       <div className="card-grid">
-        <StatCard label="Sheets used" value="9" note="3 materials" />
-        <StatCard label="Wastage" value="31.1%" note="20.1% is usable offcuts" />
-        <StatCard label="Total cost" value="₹52,949" note="Including GST" />
+        <StatCard label="Sheets used" icon="sheets" tone="blue" value="9" note="3 materials" />
+        <StatCard label="Wastage" icon="wastage" tone="amber" value="31.1%" note="20.1% is usable offcuts" />
+        <StatCard label="Total cost" icon="total" tone="green" value="₹52,949" note="Including GST" />
       </div>
       <Card title="Buttons">
         <div className="row">

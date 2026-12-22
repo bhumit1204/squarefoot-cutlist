@@ -78,12 +78,12 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
       )}
       {amounts && above !== null && (
         <div className="card-grid no-print">
-          <StatCard label="Your cost" value={rupees(cost.cost)} />
+          <StatCard label="Your cost" icon="cost" tone="amber" value={rupees(cost.cost)} />
           <StatCard
-            label="Price before GST" value={rupees(amounts.taxable)}
+            label="Price before GST" icon="price" tone="blue" value={rupees(amounts.taxable)}
             note={`${rupees(Math.abs(above))} ${above < 0 ? 'below' : 'above'} cost`}
           />
-          <StatCard label="Total with GST" value={rupees(amounts.total)} />
+          <StatCard label="Total with GST" icon="total" tone="green" value={rupees(amounts.total)} />
         </div>
       )}
       <CostCard cost={cost} order={order} pricing={pricing} />

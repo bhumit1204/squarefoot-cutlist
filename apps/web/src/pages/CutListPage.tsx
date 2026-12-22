@@ -74,9 +74,9 @@ export function CutListPage() {
       ) : (
         <>
           <div className="card-grid">
-            <StatCard label="Panels to cut" value={String(panels.reduce((n, p) => n + p.quantity, 0))} />
-            <StatCard label="Materials" value={String(groups.length)} />
-            <StatCard label="Edge band" value={`${(edgeBand / 1000).toFixed(2)} m`} />
+            <StatCard label="Panels to cut" icon="panels" tone="blue" value={String(panels.reduce((n, p) => n + p.quantity, 0))} />
+            <StatCard label="Materials" icon="materials" tone="violet" value={String(groups.length)} />
+            <StatCard label="Edge band" icon="edgeBand" tone="green" value={`${(edgeBand / 1000).toFixed(2)} m`} />
           </div>
           <p className="cut-list__key">
             Length and width are finished sizes. Cut size allows for the edge band. The small
