@@ -74,7 +74,7 @@ describe('changing a job', () => {
     const settings = withRules({ shelfClearance: 3 });
     const next = applySettings(order, settings, newRecord);
     expect(next.panels.find((p) => p.partKey === 'loftShelf')!.length).toBe(570);
-    expect(next.panels.at(-1)).toBe(manual);
+    expect(next.panels.at(-1)).toEqual(manual);
     expect(order.panels.find((p) => p.partKey === 'loftShelf')!.length).toBe(572);
   });
 });

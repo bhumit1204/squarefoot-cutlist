@@ -117,6 +117,19 @@ export interface Customer extends BaseRecord {
  */
 export type GrainDirection = 'length' | 'width' | 'none';
 
+/** Only the fields that were changed. The rest still follow the product. */
+export interface PanelEdit {
+  name?: string;
+  length?: Mm;
+  width?: Mm;
+  /** For all units of the product. */
+  quantity?: number;
+  grain?: GrainDirection;
+  edges?: PanelEdges;
+  /** Left out of the cut list. */
+  removed?: boolean;
+}
+
 export interface ProductBase extends BaseRecord {
   name: string;
   width: Mm;
@@ -132,10 +145,10 @@ export interface ProductBase extends BaseRecord {
   hingeId: string;
   handleId: string;
   /**
-   * The user's grain choices, by panel `partKey`. They are kept here, not only on the
-   * panel, so they survive when the panels are rebuilt after a size change.
+   * Changes made by hand to this product's panels, by panel `partKey`. They are kept here,
+   * not only on the panel, so they survive when the panels are rebuilt after a size change.
    */
-  grainOverrides?: Record<string, GrainDirection>;
+  panelEdits?: Record<string, PanelEdit>;
   /** For sq.ft. pricing. */
   sqftRate?: Paise;
 }
@@ -193,12 +206,21 @@ export interface HardwareUse {
   length?: Mm;
 }
 
+/** Added to the finished size of every panel of one material. Can be negative. */
+export interface SizeAdjustment {
+  materialId: string;
+  length: Mm;
+  width: Mm;
+}
+
 export interface Order extends BaseRecord {
   number: string;
   /** null until a customer is chosen. */
   customerId: string | null;
   products: Product[];
+  /** Before `sizeAdjustments`. Use `orderToCut` for the sizes to make. */
   panels: Panel[];
+  sizeAdjustments: SizeAdjustment[];
   extraHardware: HardwareUse[];
   /** Copied when the order is made, so later rate changes don't alter old quotes. */
   settingsSnapshot: Settings;

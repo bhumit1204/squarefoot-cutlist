@@ -1,11 +1,88 @@
+import {
+  clearPanelEdits, edgeBandLengths, groupByMaterial, orderToCut, type Panel, type PanelEdit,
+} from '@squarefoot/core';
+import { useState } from 'react';
+import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
+import { ProblemsNotice } from '../components/ProblemsNotice';
+import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
+import { StatCard } from '../components/StatCard';
+import { useJob } from '../state/JobContext';
+import { newRecord } from '../state/records';
+import { EdgeBandCard } from './cutlist/EdgeBandCard';
+import { MaterialGroup } from './cutlist/MaterialGroup';
+import { PanelDialog } from './cutlist/PanelDialog';
+import './CutListPage.css';
+
+const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
+  const { customers, order, saved, updateOrder } = useJob();
+  const [open, setOpen] = useState<{ id: string; isNew: boolean } | null>(null);
+  const customer = customers.find((c) => c.id === order.customerId);
+
+  const { panels } = orderToCut(order);
+  const groups = groupByMaterial(panels);
+  const openPanel = panels.find((p) => p.id === open?.id);
+  const edgeBand = edgeBandLengths(panels).reduce((sum, band) => sum + band.length, 0);
+
+  const addPanel = () => {
+    const material = order.settingsSnapshot.materials[0]!;
+    const panel: Panel = {
+      ...newRecord(), productId: null, partKey: null, name: 'New panel', length: 600, width: 400,
+      thickness: material.thickness, materialId: material.id, quantity: 1, grain: 'length', edges: {},
+      source: 'manual',
+    };
+    updateOrder({ panels: [...order.panels, panel] });
+    setOpen({ id: panel.id, isNew: true });
+  };
+
   return (
     <>
-      <PageHeader title="Cut list" description="Every panel in the job, grouped by material." />
-      <EmptyState title="Not built yet">The panel table and edge band totals will go here.</EmptyState>
+      <PageHeader
+        title="Cut list"
+        description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. All sizes in mm.`}
+        actions={<Button variant="primary" onClick={addPanel}>Add panel</Button>}
+      />
+      <SaveWarning saved={saved} />
+      <SettingsChangedNotice />
+      <ProblemsNotice />
+      {order.products.map((product) => {
+        const removed = Object.values(product.panelEdits ?? {}).filter(isRemoved).length;
+        return removed > 0 && (
+          <Notice
+            key={product.id} tone="warning"
+            action={<Button onClick={() => updateOrder(clearPanelEdits(order, product.id, isRemoved, newRecord))}>Put back</Button>}
+          >
+            {removed === 1 ? '1 part' : `${removed} parts`} of {product.name} deleted from this list.
+          </Notice>
+        );
+      })}
+      {panels.length === 0 ? (
+        <EmptyState title="No panels yet">Add a product on the Job screen, or add a panel here.</EmptyState>
+      ) : (
+        <>
+          <div className="card-grid">
+            <StatCard label="Panels to cut" value={String(panels.reduce((n, p) => n + p.quantity, 0))} />
+            <StatCard label="Materials" value={String(groups.length)} />
+            <StatCard label="Edge band" value={`${(edgeBand / 1000).toFixed(2)} m`} />
+          </div>
+          <p className="cut-list__key">
+            Length and width are finished sizes. Cut size allows for the edge band.
+            L1 and L2 are the edges along the length, W1 and W2 those along the width,
+            with the edge band thickness on each.
+          </p>
+          {groups.map((group) => (
+            <MaterialGroup key={group.materialId} {...group} onEdit={(panel) => setOpen({ id: panel.id, isNew: false })} />
+          ))}
+          <EdgeBandCard panels={panels} />
+        </>
+      )}
+      {open && openPanel && (
+        <PanelDialog key={open.id} panel={openPanel} isNew={open.isNew} onClose={() => setOpen(null)} />
+      )}
     </>
   );
 }

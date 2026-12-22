@@ -56,9 +56,11 @@ export function buildPanels(product: Product, settings: Settings, newRecord: New
     back: product.backMaterialId,
     shutter: product.shutterMaterialId,
   };
-  return checkedLayout(product, settings).parts.map((part) => {
+  return checkedLayout(product, settings).parts.flatMap((part) => {
+    const edit = product.panelEdits?.[part.key];
+    if (edit?.removed) return [];
     const material = settings.materials.find((m) => m.id === materialIds[part.board])!;
-    return {
+    const panel: Panel = {
       ...newRecord(),
       productId: product.id,
       partKey: part.key,
@@ -68,13 +70,13 @@ export function buildPanels(product: Product, settings: Settings, newRecord: New
       thickness: material.thickness,
       materialId: material.id,
       quantity: part.quantity * product.quantity,
-      // A plain board has no grain to follow, whatever was chosen for the part.
-      grain: material.hasGrain
-        ? (product.grainOverrides?.[part.key] ?? part.grain ?? 'length')
-        : 'none',
+      grain: part.grain ?? 'length',
       edges: edgesFor(part, product),
-      source: 'template',
+      source: edit ? 'edited' : 'template',
+      ...edit,
     };
+    // A plain board has no grain to follow, whatever was chosen for the part.
+    return [material.hasGrain ? panel : { ...panel, grain: 'none' }];
   });
 }
 

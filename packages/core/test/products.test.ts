@@ -142,14 +142,14 @@ describe('grain', () => {
   });
 
   it('can be changed for one part, and the choice survives a size change', () => {
-    const edited = { ...tvUnit, width: 2000, grainOverrides: { door: 'length', side: 'none' } as const };
+    const edited = { ...tvUnit, width: 2000, panelEdits: { door: { grain: 'length' }, side: { grain: 'none' } } } satisfies Product;
     const p = panelsByKey(edited);
     expect([p.door!.grain, p.side!.grain, p.top!.grain]).toEqual(['length', 'none', 'length']);
   });
 
   it('is always none on a material without grain', () => {
     const p = panelsByKey({
-      ...tvUnit, shutterMaterialId: SAMPLE_IDS.mdf18, grainOverrides: { door: 'width' },
+      ...tvUnit, shutterMaterialId: SAMPLE_IDS.mdf18, panelEdits: { door: { grain: 'width' } },
     });
     expect([p.door!.grain, p.back!.grain]).toEqual(['none', 'none']);
   });

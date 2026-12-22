@@ -51,3 +51,25 @@
 .data-table .button {
   padding: 0 var(--space-2);
 }
+
+.data-table--lined td {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  vertical-align: middle;
+}
+
+.data-table__cell--numeric {
+  text-align: right;
+}
+
+.data-table--lined td:not(:last-child),
+.data-table--lined .data-table__heading:not(:last-child) {
+  padding-right: var(--space-3);
+}
+
+.data-table__sub {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

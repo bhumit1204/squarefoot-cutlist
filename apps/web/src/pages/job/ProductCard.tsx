@@ -1,6 +1,8 @@
 import {
-  buildPanels, formatDecimal, productProblem, putProduct, removeProduct, sqftHundredths, type Product,
+  buildPanels, clearPanelEdits, formatDecimal, productProblem, putProduct, removeProduct, sqftHundredths,
+  type PanelEdit, type Product,
 } from '@squarefoot/core';
+import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DeleteButton } from '../../components/DeleteButton';
 import { Notice } from '../../components/Notice';
@@ -37,6 +39,11 @@ export function ProductCard({ product, isNew }: { product: Product; isNew: boole
     if (window.confirm(`Delete ${product.name} from the job?`)) updateOrder(removeProduct(order, product.id));
   };
 
+  // Sizes and quantities typed in the cut list stay as they are when the product changes.
+  const isFixed = (edit: PanelEdit) =>
+    !edit.removed && (edit.length ?? edit.width ?? edit.quantity) !== undefined;
+  const fixedCount = Object.values(product.panelEdits ?? {}).filter(isFixed).length;
+
   return (
     <Card
       title={product.name}
@@ -44,8 +51,18 @@ export function ProductCard({ product, isNew }: { product: Product; isNew: boole
       aside={<DeleteButton name={product.name} onClick={remove} />}
     >
       {problem && (
-        <div className="product-card__problem">
+        <div className="product-card__notice">
           <Notice tone="error">{problem}</Notice>
+        </div>
+      )}
+      {fixedCount > 0 && (
+        <div className="product-card__notice">
+          <Notice
+            tone="warning"
+            action={<Button onClick={() => updateOrder(clearPanelEdits(order, product.id, isFixed, newRecord))}>Undo those edits</Button>}
+          >
+            {fixedCount === 1 ? '1 part has a size or quantity' : `${fixedCount} parts have sizes or quantities`} typed in the cut list. They won’t follow changes made here.
+          </Notice>
         </div>
       )}
       <div className="form-grid">

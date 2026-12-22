@@ -57,7 +57,12 @@ export function loadJob(): JobData {
   }
   return {
     customers: saved.customers,
-    order: { ...order, settingsSnapshot: fillSettings(order.settingsSnapshot) },
+    order: {
+      ...order,
+      // Not in jobs saved before the cut list screen existed.
+      sizeAdjustments: order.sizeAdjustments ?? [],
+      settingsSnapshot: fillSettings(order.settingsSnapshot),
+    },
   };
 }
 export const saveJob = (job: JobData): boolean => write(JOB_KEY, job);

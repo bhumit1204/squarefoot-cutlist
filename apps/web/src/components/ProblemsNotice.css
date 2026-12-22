@@ -1,0 +1,4 @@
+.problems-notice__list {
+  padding-left: var(--space-5);
+  list-style: disc;
+}

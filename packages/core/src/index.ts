@@ -8,8 +8,10 @@ export { formatDecimal, parseDecimal } from './decimal';
 export { GST_STATES } from './gstStates';
 export { createProduct } from './createProduct';
 export {
-  applySettings, emptyOrder, nextOrderNumber, orderProblems, productProblem, putProduct, removeProduct,
+  applySettings, emptyOrder, nextOrderNumber, orderProblems, panelProblem, productProblem, putProduct, removeProduct,
 } from './order';
+export { clearPanelEdits, editPanel, removePanel, type PanelChanges } from './editPanels';
+export { groupByMaterial, orderToCut, setSizeAdjustment, sizeAdjustmentFor } from './sizeAdjust';
 export { sampleCustomers, sampleOrder } from './sampleJob';
 export { cutSize } from './cutSize';
 export { optimize } from './optimizer/optimize';

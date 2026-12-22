@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. The Settings and Job screens work. The other screens are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. The Settings, Job and Cut list screens work. Sheet layout and Quotation are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -25,7 +25,7 @@ pnpm build      # client build in apps/web/dist
 - [ ] e. Web screens and printing
   - [x] Settings
   - [x] Job
-  - [ ] Cut list
+  - [x] Cut list
   - [ ] Sheet layout
   - [ ] Quotation
   - [ ] Printing
@@ -41,6 +41,12 @@ At least one sheet material, edge band, hinge, handle and hanging rod must remai
 It opens with a sample job and three sample customers from `packages/core/src/sampleJob.ts`. One job is kept at a time, so **New job** replaces it. Saved orders come in phase 3.
 
 A job keeps its own copy of the settings, so changing a price doesn't alter a quote you have already made. When the settings have changed, a notice on the job offers to update it. If something the job uses was deleted, the job asks for a new choice.
+
+## Cut list screen
+
+- **Editing a panel** changes its name, size, quantity, grain or edge band. Edits to a product's panel are kept with the product as `panelEdits`, so they survive when the product changes. Edited sizes and quantities stay as typed, and the Job screen says so. Edits can be undone and deleted parts put back.
+- **Adjusting a material** adds or subtracts mm on every panel of that material, hand-added ones too. The original sizes are kept, so setting it back to 0 undoes it.
+- `orderToCut(order)` gives the panels with the adjustments included. The optimizer and costing must be given its result, not the order itself.
 
 ## Styling
 

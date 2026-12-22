@@ -1,0 +1,5 @@
+.cut-list__key {
+  max-width: 85ch;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

@@ -60,6 +60,9 @@
   --radius-pill: 999px;
   --shadow-card: 0 1px 2px rgb(24 32 43 / 0.06), 0 4px 16px rgb(24 32 43 / 0.06);
 
+  --shadow-dialog: 0 8px 40px rgb(24 32 43 / 0.24);
+  --color-backdrop: rgb(24 32 43 / 0.45);
+
   /* Focus and motion */
   --focus-ring: 2px solid var(--color-accent);
   --focus-offset: 2px;

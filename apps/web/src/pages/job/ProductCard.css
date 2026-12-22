@@ -12,6 +12,6 @@
   cursor: pointer;
 }
 
-.product-card__problem {
+.product-card__notice {
   margin-bottom: var(--space-4);
 }

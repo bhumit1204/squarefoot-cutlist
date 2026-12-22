@@ -1,7 +1,20 @@
 import { hardwareAmount } from './costing/rates';
 import { cutSize } from './cutSize';
+import { matchThickness, orderToCut } from './sizeAdjust';
 import { buildHardware, buildPanels } from './products/build';
-import type { HardwareKind, NewRecord, Order, Panel, Product, Settings } from './types';
+import type { EdgeBandType, HardwareKind, NewRecord, Order, Panel, Product, Settings } from './types';
+
+function hasMissingBand(panel: Panel, edgeBands: EdgeBandType[]): boolean {
+  return Object.values(panel.edges).some((id) => id && !edgeBands.some((b) => b.id === id));
+}
+
+/** Why a panel can't be cut, or null if it can. Give it the panel from `orderToCut`. */
+export function panelProblem(panel: Panel, settings: Settings): string | null {
+  if (!settings.materials.some((m) => m.id === panel.materialId)) return `${panel.name}: choose a material`;
+  if (hasMissingBand(panel, settings.edgeBands)) return `${panel.name}: choose an edge band`;
+  const { length, width } = cutSize(panel, settings.edgeBands, settings.rules);
+  return length <= 0 || width <= 0 ? `${panel.name}: too small to cut` : null;
+}
 
 /** Why a product can't be made as entered, or null if it can. */
 export function productProblem(product: Product, settings: Settings): string | null {
@@ -25,8 +38,7 @@ export function productProblem(product: Product, settings: Settings): string | n
   try {
     const noRecord: NewRecord = () => ({ id: '', createdAt: '', updatedAt: '' });
     for (const panel of buildPanels(product, settings, noRecord)) {
-      const { length, width } = cutSize(panel, edgeBands, settings.rules);
-      if (length <= 0 || width <= 0) return `${product.name}: ${panel.name} is too small for its edge band`;
+      if (hasMissingBand(panel, edgeBands)) return `${product.name}: choose an edge band for ${panel.name}`;
     }
     for (const use of buildHardware(product, settings)) hardwareAmount(use, settings);
     return null;
@@ -41,15 +53,26 @@ export function orderProblems(order: Order): string[] {
   const problems = order.products
     .map((product) => productProblem(product, settings))
     .filter((problem) => problem !== null);
+  for (const panel of orderToCut(order).panels) {
+    const problem = panelProblem(panel, settings);
+    if (problem) problems.push(problem);
+  }
   if (order.extraHardware.some((use) => !settings.hardware.some((h) => h.id === use.hardwareId))) {
     problems.push('Extra hardware: choose an item');
   }
   return problems;
 }
 
-/** No panels while a product has a problem. `orderProblems` reports it. */
-function panelsFor(product: Product, settings: Settings, newRecord: NewRecord): Panel[] {
-  return productProblem(product, settings) ? [] : buildPanels(product, settings, newRecord);
+/**
+ * The panels of one product. None while it has a problem, which `orderProblems` reports.
+ * Parts that were there before keep their id.
+ */
+function panelsFor(product: Product, settings: Settings, before: Panel[], newRecord: NewRecord): Panel[] {
+  if (productProblem(product, settings)) return [];
+  return buildPanels(product, settings, newRecord).map((panel) => {
+    const old = before.find((p) => p.productId === product.id && p.partKey === panel.partKey);
+    return old ? { ...panel, id: old.id, createdAt: old.createdAt } : panel;
+  });
 }
 
 /** Adds the product, or replaces the one with its id, and rebuilds its panels. */
@@ -62,7 +85,7 @@ export function putProduct(order: Order, product: Product, newRecord: NewRecord)
   const panels = [
     ...products.flatMap((p) =>
       p.id === product.id
-        ? panelsFor(product, order.settingsSnapshot, newRecord)
+        ? panelsFor(product, order.settingsSnapshot, order.panels, newRecord)
         : order.panels.filter((panel) => panel.productId === p.id),
     ),
     ...order.panels.filter((panel) => panel.productId === null),
@@ -84,15 +107,16 @@ export function applySettings(order: Order, settings: Settings, newRecord: NewRe
     ...order,
     settingsSnapshot: settings,
     panels: [
-      ...order.products.flatMap((p) => panelsFor(p, settings, newRecord)),
-      ...order.panels.filter((p) => p.productId === null),
+      ...order.products.flatMap((p) => panelsFor(p, settings, order.panels, newRecord)),
+      ...order.panels.filter((p) => p.productId === null).map((p) => matchThickness(p, settings)),
     ],
   };
 }
 
 export function emptyOrder(number: string, settings: Settings, newRecord: NewRecord): Order {
   return {
-    ...newRecord(), number, customerId: null, products: [], panels: [], extraHardware: [],
+    ...newRecord(), number, customerId: null, products: [], panels: [], sizeAdjustments: [],
+    extraHardware: [],
     settingsSnapshot: settings,
   };
 }

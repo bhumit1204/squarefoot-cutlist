@@ -4,17 +4,17 @@ import { GST_STATES, formatDecimal, parseDecimal, sampleSettings } from '../src'
 describe('decimals', () => {
   it.each([
     ['3200', 2, 320000], ['3,200.50', 2, 320050], ['0.29', 2, 29], ['18.', 2, 1800],
-    ['0.8', 3, 800], ['2.000', 0, 2], ['0', 2, 0],
+    ['0.8', 3, 800], ['2.000', 0, 2], ['0', 2, 0], ['-5', 0, -5], ['-0.5', 2, -50], ['-0', 0, 0],
   ])('reads %s with %i decimals as %i', (text, decimals, value) => {
     expect(parseDecimal(text, decimals)).toBe(value);
   });
 
-  it.each([['', 2], ['abc', 2], ['-5', 2], ['1.234', 2], ['2.5', 0], ['1.2.3', 2], ['.5', 2], ['1e3', 0], ['99999999999999999', 0]])(
+  it.each([['', 2], ['abc', 2], ['-', 2], ['5-', 2], ['1.234', 2], ['2.5', 0], ['1.2.3', 2], ['.5', 2], ['1e3', 0], ['99999999999999999', 0]])(
     'rejects "%s" with %i decimals',
     (text, decimals) => expect(parseDecimal(text, decimals)).toBeNull(),
   );
 
-  it.each([[320000, 2, '3200'], [12050, 2, '120.5'], [5, 2, '0.05'], [800, 3, '0.8'], [0, 2, '0'], [100, 0, '100']])(
+  it.each([[320000, 2, '3200'], [12050, 2, '120.5'], [5, 2, '0.05'], [800, 3, '0.8'], [0, 2, '0'], [-50, 2, '-0.5'], [-2, 0, '-2'], [100, 0, '100']])(
     'shows %i with %i decimals as %s',
     (value, decimals, text) => expect(formatDecimal(value, decimals)).toBe(text),
   );

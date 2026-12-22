@@ -5,7 +5,7 @@ interface Props<T extends string> extends FieldProps {
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
   disabled?: boolean;
-  error?: string;
+  error?: string | undefined;
 }
 
 export function SelectField<T extends string>({ value, options, onChange, disabled, ...field }: Props<T>) {
