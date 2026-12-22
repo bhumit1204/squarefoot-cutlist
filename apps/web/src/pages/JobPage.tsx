@@ -1,6 +1,5 @@
 import {
-  createProduct, emptyOrder, formatDecimal, nextOrderNumber, putProduct, sampleCustomers, sampleOrder,
-  sqftHundredths, type Product,
+  createProduct, emptyOrder, nextOrderNumber, putProduct, sampleCustomers, sampleOrder, type Product,
 } from '@squarefoot/core';
 import { useState } from 'react';
 import { Button } from '../components/Button';
@@ -8,7 +7,6 @@ import { Card } from '../components/Card';
 import { SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
-import { StatCard } from '../components/StatCard';
 import { TextField } from '../components/TextField';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
@@ -22,8 +20,6 @@ const PRODUCT_TYPES: { type: Product['type']; label: string }[] = [
   { type: 'kitchenBase', label: 'Add kitchen base' },
   { type: 'tvUnit', label: 'Add TV unit' },
 ];
-
-const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 
 export function JobPage() {
   const { settings } = useSettings();
@@ -51,8 +47,6 @@ export function JobPage() {
     updateOrder(putProduct(order, product, newRecord));
   };
 
-  const area = sum(order.products.map((p) => p.quantity * sqftHundredths(p.width, p.height)));
-
   return (
     <>
       <PageHeader
@@ -67,11 +61,6 @@ export function JobPage() {
       />
       <SaveWarning saved={saved} />
       <SettingsChangedNotice />
-      <div className="card-grid">
-        <StatCard label="Products" value={String(sum(order.products.map((p) => p.quantity)))} />
-        <StatCard label="Panels to cut" value={String(sum(order.panels.map((p) => p.quantity)))} />
-        <StatCard label="Front area" value={`${formatDecimal(area, 2)} sq.ft.`} />
-      </div>
       <Card title="Job details">
         <div className="form-grid">
           <TextField key={order.id} label="Job number" required value={order.number} onChange={(number) => updateOrder({ number })} />

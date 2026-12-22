@@ -5,6 +5,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import { App } from './App';
 import { JobProvider } from './state/JobContext';
+import { SheetLayoutProvider } from './state/SheetLayoutContext';
 import { SettingsProvider } from './state/SettingsContext';
 import './styles/print.css';
 
@@ -12,7 +13,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SettingsProvider>
       <JobProvider>
-        <App />
+        <SheetLayoutProvider>
+          <App />
+        </SheetLayoutProvider>
       </JobProvider>
     </SettingsProvider>
   </StrictMode>,

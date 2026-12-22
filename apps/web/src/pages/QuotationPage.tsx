@@ -1,4 +1,4 @@
-import { calculateCost, quotationAmounts, type OptimizeResult, type Order } from '@squarefoot/core';
+import type { OptimizeResult, Order } from '@squarefoot/core';
 import { EmptyState } from '../components/EmptyState';
 import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
@@ -10,7 +10,8 @@ import { Toggle } from '../components/Toggle';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { rupees } from '../format';
 import { useJob } from '../state/JobContext';
-import { useSheetLayout } from '../state/useSheetLayout';
+import { priceJob } from '../state/priceJob';
+import { useSheetLayout } from '../state/SheetLayoutContext';
 import { BillDocument } from './quotation/BillDocument';
 import { CostCard } from './quotation/CostCard';
 import './QuotationPage.css';
@@ -54,9 +55,7 @@ export function QuotationPage() {
 function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
   const { customers, pricing, documentKind, update } = useJob();
   const customer = customers.find((c) => c.id === order.customerId);
-  const cost = calculateCost(order, result);
-  const noRate = pricing === 'sqft' ? order.products.filter((p) => !p.sqftRate) : [];
-  const amounts = customer && noRate.length === 0 ? quotationAmounts(order, result, customer, pricing) : null;
+  const { cost, amounts, noRate } = priceJob(order, result, customer, pricing);
   const above = amounts && amounts.taxable - cost.cost;
 
   return (
@@ -74,7 +73,7 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
       {!customer && <Notice tone="warning">Choose a customer on the Job screen. Their state decides the GST.</Notice>}
       {noRate.length > 0 && (
         <Notice tone="warning">
-          Per sq.ft. pricing needs a rate for {noRate.map((p) => p.name).join(', ')}. Enter it on the Job screen.
+          Per sq.ft. pricing needs a rate for {noRate.map((p) => p.name).join(', ')}. Enter it on the Job screen, under More options.
         </Notice>
       )}
       {amounts && above !== null && (

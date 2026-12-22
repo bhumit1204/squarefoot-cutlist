@@ -1,5 +1,5 @@
 import type { Order } from '@squarefoot/core';
-import { productColour } from './productColour';
+import { productColour } from '../../components/productColour';
 import './ProductLegend.css';
 
 /** What the colours in the drawings mean. */

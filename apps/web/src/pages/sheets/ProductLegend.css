@@ -1,39 +1,3 @@
-.product-colour--1 {
-  --product-colour: var(--color-product-1);
-}
-
-.product-colour--2 {
-  --product-colour: var(--color-product-2);
-}
-
-.product-colour--3 {
-  --product-colour: var(--color-product-3);
-}
-
-.product-colour--4 {
-  --product-colour: var(--color-product-4);
-}
-
-.product-colour--5 {
-  --product-colour: var(--color-product-5);
-}
-
-.product-colour--6 {
-  --product-colour: var(--color-product-6);
-}
-
-.product-colour--7 {
-  --product-colour: var(--color-product-7);
-}
-
-.product-colour--8 {
-  --product-colour: var(--color-product-8);
-}
-
-.product-colour--other {
-  --product-colour: var(--color-product-other);
-}
-
 .product-legend {
   display: flex;
   flex-wrap: wrap;

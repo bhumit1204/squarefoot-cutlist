@@ -31,6 +31,11 @@ pnpm build      # client build in apps/web/dist
   - [x] Printing
 - [ ] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
 
+## Getting around
+
+- The step bar at the top goes through Job, Cut list, Sheets and Quotation.
+- The summary bar at the bottom of those screens shows products, panels, sheets and the total with GST. The total uses the pricing chosen on the Quotation screen. The figures fade for a moment while a change is worked out, and the bar says why if there is no total.
+
 ## Settings screen
 
 Changes are saved as you type, in this browser only (`localStorage`). Another browser or computer starts with the samples, and so does this one after **Reset to samples** or clearing site data. An entry that isn't valid shows an error, and the last good value stays in use.
@@ -43,15 +48,19 @@ It opens with a sample job and three sample customers from `packages/core/src/sa
 
 A job keeps its own copy of the settings, so changing a price doesn't alter a quote you have already made. When the settings have changed, a notice on the job offers to update it. If something the job uses was deleted, the job asks for a new choice.
 
+Each product has a front view sketch that follows its sizes. Dashed lines are shelves, partitions and the hanging rod behind the doors. It is a picture, not a drawing to cut from. Materials, edge band, hardware and the sq.ft. rate are under **More options**, which opens by itself if one of them needs a new choice.
+
 ## Cut list screen
 
+- **Click a row** to edit the panel. With the keyboard, press Tab to reach a panel's name, then Enter.
+- **The small drawing** in each row shows the banded edges, with the length left to right. In the code, top is `l1`, bottom `l2`, left `w1` and right `w2`.
 - **Editing a panel** changes its name, size, quantity, grain or edge band. Edits to a product's panel are kept with the product as `panelEdits`, so they survive when the product changes. Edited sizes and quantities stay as typed, and the Job screen says so. Edits can be undone and deleted parts put back.
-- **Adjusting a material** adds or subtracts mm on every panel of that material, hand-added ones too. The original sizes are kept, so setting it back to 0 undoes it.
+- **Adjust sizes** adds or subtracts mm on every panel of that material, hand-added ones too. The original sizes are kept, so setting it back to 0 undoes it.
 - `orderToCut(order)` gives the panels with the adjustments included. The optimizer and costing must be given its result, not the order itself.
 
 ## Sheet layout screen
 
-- The optimizer runs in a Web Worker (`workers/optimizer.worker.ts`), so the screen stays usable. `useSheetLayout` starts it, stops it if the job changes, and keeps the last result for the other screens.
+- The optimizer runs in a Web Worker (`workers/optimizer.worker.ts`), so the screen stays usable. `SheetLayoutProvider` runs it once for all screens, and starts again if the job changes.
 - Panels are drawn to scale with their cut sizes. Each product has its own colour, hatched boxes are usable offcuts and grey is waste. Hand-added panels, and products after the eighth, share one grey.
 - Panels that don't fit on a sheet are listed at the top. Nothing is laid out while the job has problems.
 

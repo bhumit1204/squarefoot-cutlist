@@ -1,6 +1,6 @@
 import type { Order, SheetLayout, SheetMaterial, SheetRect } from '@squarefoot/core';
 import { useId, useState } from 'react';
-import { productColour } from './productColour';
+import { productColour } from '../../components/productColour';
 import './SheetDrawing.css';
 
 /** Text sizes are in mm on the sheet, as the drawing is scaled to fit the screen or paper. */

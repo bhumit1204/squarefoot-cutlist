@@ -3,14 +3,34 @@
   white-space: nowrap;
 }
 
-.material-group__adjust {
-  margin: var(--space-4) 0 0;
-  padding: 0;
-  border: 0;
+.material-group__row {
+  cursor: pointer;
+  transition: background-color var(--transition);
 }
 
-.material-group__adjust-title {
-  margin-bottom: var(--space-2);
+.material-group__row:hover,
+.material-group__row:focus-within {
+  background: var(--color-accent-soft);
+}
+
+/* Looks like plain text, as the whole row is the target */
+.material-group__name {
   padding: 0;
-  font-weight: var(--font-weight-bold);
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+}
+
+.material-group__row:hover .material-group__name {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+@media print {
+  .material-group__row {
+    background: none !important;
+  }
 }

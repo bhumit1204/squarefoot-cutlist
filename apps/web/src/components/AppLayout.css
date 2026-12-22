@@ -5,8 +5,10 @@
 }
 
 .app-layout__main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-6) 0;
 }
 
 /* Focused by code after a page change, so a ring around the whole page isn't useful. */
@@ -15,8 +17,13 @@
 }
 
 .app-layout__content {
+  /* Fills short pages, so the summary bar stays at the bottom */
+  flex: 1 0 auto;
+  align-content: start;
+  width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
+  padding-bottom: var(--space-6);
 }
 
 /* Keep this width the same as in Sidebar.css. */
@@ -27,7 +34,7 @@
   }
 
   .app-layout__main {
-    padding: var(--space-5);
+    padding: var(--space-5) var(--space-5) 0;
   }
 }
 
@@ -38,10 +45,12 @@
   }
 
   .app-layout__main {
+    display: block;
     padding: 0;
   }
 
   .app-layout__content {
     max-width: none;
+    padding: 0;
   }
 }

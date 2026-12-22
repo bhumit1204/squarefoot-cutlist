@@ -9,6 +9,7 @@ import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useJob } from '../../state/JobContext';
 import { newRecord } from '../../state/records';
+import { EdgeDiagram } from './EdgeDiagram';
 
 const SIZE = { min: 1, max: 10_000 };
 const GRAIN: { value: GrainDirection; label: string }[] = [
@@ -17,10 +18,10 @@ const GRAIN: { value: GrainDirection; label: string }[] = [
   { value: 'none', label: 'No grain, can be turned' },
 ];
 const EDGES: { side: keyof PanelEdges; label: string }[] = [
-  { side: 'l1', label: 'L1, along the length' },
-  { side: 'l2', label: 'L2, along the length' },
-  { side: 'w1', label: 'W1, along the width' },
-  { side: 'w2', label: 'W2, along the width' },
+  { side: 'l1', label: 'Top (length)' },
+  { side: 'l2', label: 'Bottom (length)' },
+  { side: 'w1', label: 'Left (width)' },
+  { side: 'w2', label: 'Right (width)' },
 ];
 
 /** @param panel as shown in the cut list, with any size adjustment included */
@@ -73,7 +74,10 @@ export function PanelDialog({ panel, isNew, onClose }: { panel: Panel; isNew: bo
         />
       </div>
       <div className="stack">
-        <h3>Edge band</h3>
+        <div className="row">
+          <h3>Edge band</h3>
+          <EdgeDiagram edges={panel.edges} edgeBands={edgeBands} />
+        </div>
         <div className="form-grid">
           {EDGES.map(({ side, label }) => (
             <RecordSelect key={side} label={label} records={edgeBands} noneLabel="None" value={panel.edges[side] ?? ''} onChange={(id) => changeEdge(side, id)} />

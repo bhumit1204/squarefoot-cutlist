@@ -1,13 +1,11 @@
 import {
-  cutSize, formatDecimal, panelProblem, setSizeAdjustment, sizeAdjustmentFor, sqftHundredths,
-  type GrainDirection, type Panel, type PanelEdges,
+  cutSize, formatDecimal, panelProblem, sizeAdjustmentFor, sqftHundredths, type GrainDirection, type Panel,
 } from '@squarefoot/core';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
-import { NumberField } from '../../components/NumberField';
 import { useJob } from '../../state/JobContext';
+import { EdgeDiagram } from './EdgeDiagram';
 import './MaterialGroup.css';
 
 const COLUMNS: Column[] = [
@@ -17,15 +15,9 @@ const COLUMNS: Column[] = [
   { label: 'Width', numeric: true },
   { label: 'Cut size', numeric: true },
   { label: 'Grain' },
-  { label: 'L1', numeric: true },
-  { label: 'L2', numeric: true },
-  { label: 'W1', numeric: true },
-  { label: 'W2', numeric: true },
-  { label: 'Actions', hideLabel: true },
+  { label: 'Edge band' },
 ];
-const SIDES: (keyof PanelEdges)[] = ['l1', 'l2', 'w1', 'w2'];
 const GRAIN: Record<GrainDirection, string> = { length: 'Length', width: 'Width', none: 'None' };
-const ADJUST = { min: -100, max: 100 };
 
 interface Props {
   materialId: string;
@@ -36,7 +28,7 @@ interface Props {
 
 /** All panels of one material. */
 export function MaterialGroup({ materialId, panels, onEdit }: Props) {
-  const { order, updateOrder } = useJob();
+  const { order } = useJob();
   const { materials, edgeBands, rules } = order.settingsSnapshot;
   const material = materials.find((m) => m.id === materialId);
   const adjust = sizeAdjustmentFor(order, materialId);
@@ -46,31 +38,36 @@ export function MaterialGroup({ materialId, panels, onEdit }: Props) {
   const area = panels.reduce((n, p) => n + p.quantity * sqftHundredths(p.length, p.width), 0);
   const productName = (id: string | null) =>
     id === null ? 'Added by hand' : order.products.find((p) => p.id === id)?.name;
-  const change = (changes: Partial<typeof adjust>) =>
-    updateOrder(setSizeAdjustment(order, { materialId, ...adjust, ...changes }));
 
   const cutSizeText = (panel: Panel) => {
     if (panelProblem(panel, order.settingsSnapshot)) return '–';
     const { length, width } = cutSize(panel, edgeBands, rules);
     return `${length} × ${width}`;
   };
-  const bandText = (id: string | undefined) => {
-    if (!id) return '–';
-    const band = edgeBands.find((b) => b.id === id);
-    return band ? formatDecimal(band.thickness, 3) : '?';
-  };
+  const signed = (mm: number) => (mm > 0 ? `+${mm}` : String(mm));
 
   return (
     <Card
       title={material ? [material.name, material.colour].filter(Boolean).join(', ') : 'Choose a material'}
       description={`${count} panels, ${formatDecimal(area, 2)} sq.ft.`}
-      aside={isAdjusted && <Badge tone="warning">Sizes adjusted</Badge>}
+      aside={isAdjusted && <Badge tone="warning">{`Adjusted: length ${signed(adjust.length)}, width ${signed(adjust.width)} mm`}</Badge>}
     >
       <DataTable caption={`Panels in ${material?.name ?? 'a deleted material'}`} columns={COLUMNS} lined>
         {panels.map((panel) => (
-          <tr key={panel.id}>
+          // The whole row can be clicked. The button in it is for the keyboard and screen readers.
+          <tr
+            key={panel.id} className="material-group__row"
+            onClick={(event) => {
+              // The dialog puts the focus back here when it closes.
+              event.currentTarget.querySelector('button')?.focus();
+              onEdit(panel);
+            }}
+          >
             <td>
-              {panel.name} {panel.source === 'edited' && <Badge>Edited</Badge>}
+              <button type="button" className="material-group__name" aria-label={`Edit ${panel.name}, ${productName(panel.productId)}`}>
+                {panel.name}
+              </button>{' '}
+              {panel.source === 'edited' && <Badge>Edited</Badge>}
               <div className="data-table__sub">{productName(panel.productId)}</div>
             </td>
             <td className="data-table__cell--numeric">{panel.quantity}</td>
@@ -78,26 +75,10 @@ export function MaterialGroup({ materialId, panels, onEdit }: Props) {
             <td className="data-table__cell--numeric">{panel.width}</td>
             <td className="data-table__cell--numeric material-group__cut-size">{cutSizeText(panel)}</td>
             <td>{GRAIN[material?.hasGrain === false ? 'none' : panel.grain]}</td>
-            {SIDES.map((side) => (
-              <td key={side} className="data-table__cell--numeric" title={edgeBands.find((b) => b.id === panel.edges[side])?.name}>
-                {bandText(panel.edges[side])}
-              </td>
-            ))}
-            <td className="no-print">
-              <Button aria-label={`Edit ${panel.name}, ${productName(panel.productId)}`} onClick={() => onEdit(panel)}>Edit</Button>
-            </td>
+            <td><EdgeDiagram edges={panel.edges} edgeBands={edgeBands} /></td>
           </tr>
         ))}
       </DataTable>
-      {material && (
-        <fieldset className="material-group__adjust no-print">
-          <legend className="material-group__adjust-title">Adjust every panel in this material</legend>
-          <div className="form-grid">
-            <NumberField label="Length (± mm)" hint="Such as -2 to make all 2 mm shorter" {...ADJUST} value={adjust.length} onChange={(length) => change({ length })} />
-            <NumberField label="Width (± mm)" hint="0 for no change" {...ADJUST} value={adjust.width} onChange={(width) => change({ width })} />
-          </div>
-        </fieldset>
-      )}
     </Card>
   );
 }

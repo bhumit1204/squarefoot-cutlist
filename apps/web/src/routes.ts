@@ -26,6 +26,20 @@ if (import.meta.env.DEV) {
   NAV_PAGES.push({ id: 'style-guide', title: 'Style guide', component: StyleGuidePage });
 }
 
+/** The steps of a job, with the short names used in the step bar. */
+export const STEPS: { id: PageId; label: string }[] = [
+  { id: 'job', label: 'Job' },
+  { id: 'cut-list', label: 'Cut list' },
+  { id: 'sheets', label: 'Sheets' },
+  { id: 'quotation', label: 'Quotation' },
+];
+
+/** undefined on the last step, and on pages that aren't part of a job. */
+export function nextStep(current: PageId) {
+  const index = STEPS.findIndex((step) => step.id === current);
+  return index < 0 ? undefined : STEPS[index + 1];
+}
+
 export const pageLink = (id: PageId) => `#/${id}`;
 
 function subscribe(onChange: () => void) {

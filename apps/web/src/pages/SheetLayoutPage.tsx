@@ -8,7 +8,7 @@ import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { percent } from '../format';
 import { useJob } from '../state/JobContext';
-import { useSheetLayout } from '../state/useSheetLayout';
+import { useSheetLayout } from '../state/SheetLayoutContext';
 import { MaterialSheets } from './sheets/MaterialSheets';
 import { ProductLegend } from './sheets/ProductLegend';
 import './SheetLayoutPage.css';

@@ -1,0 +1,48 @@
+.product-sketch {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+}
+
+.product-sketch rect,
+.product-sketch line {
+  /* The same line thickness for every size of product */
+  vector-effect: non-scaling-stroke;
+}
+
+.product-sketch__body,
+.product-sketch__board {
+  fill: var(--color-surface-hover);
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5px;
+}
+
+.product-sketch__door {
+  fill: color-mix(in srgb, var(--product-colour) 24%, var(--color-surface));
+  stroke: var(--product-colour);
+  stroke-width: 1.5px;
+}
+
+.product-sketch__handle {
+  stroke: var(--color-text);
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+
+.product-sketch__shelf {
+  stroke: var(--color-text-muted);
+  stroke-width: 2px;
+}
+
+.product-sketch__hidden {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 4 3;
+  stroke-width: 1px;
+}
+
+.product-sketch__size {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+}

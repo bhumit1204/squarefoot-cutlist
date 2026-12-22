@@ -1,0 +1,45 @@
+.edge-diagram {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.edge-diagram__panel {
+  flex: none;
+  width: 52px;
+  height: 30px;
+}
+
+.edge-diagram__board {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
+.edge-diagram__band {
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.edge-diagram__thickness {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+/* Fixed to the screen, because the table around it would cut it off */
+.edge-diagram__tooltip {
+  position: fixed;
+  z-index: 3;
+  display: grid;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-text);
+  border-radius: var(--radius-control);
+  color: var(--color-surface);
+  font-size: var(--font-size-xs);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - var(--space-1)));
+  white-space: nowrap;
+}

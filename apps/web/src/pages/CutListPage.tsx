@@ -12,6 +12,7 @@ import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
+import { AdjustDialog } from './cutlist/AdjustDialog';
 import { EdgeBandCard } from './cutlist/EdgeBandCard';
 import { MaterialGroup } from './cutlist/MaterialGroup';
 import { PanelDialog } from './cutlist/PanelDialog';
@@ -21,6 +22,7 @@ const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
   const { customers, order, saved, updateOrder } = useJob();
+  const [adjusting, setAdjusting] = useState(false);
   const [open, setOpen] = useState<{ id: string; isNew: boolean } | null>(null);
   const customer = customers.find((c) => c.id === order.customerId);
 
@@ -48,6 +50,7 @@ export function CutListPage() {
         actions={
           <>
             {panels.length > 0 && <PrintButton />}
+            {panels.length > 0 && <Button onClick={() => setAdjusting(true)}>Adjust sizes</Button>}
             <Button variant="primary" onClick={addPanel}>Add panel</Button>
           </>
         }
@@ -76,9 +79,9 @@ export function CutListPage() {
             <StatCard label="Edge band" value={`${(edgeBand / 1000).toFixed(2)} m`} />
           </div>
           <p className="cut-list__key">
-            Length and width are finished sizes. Cut size allows for the edge band.
-            L1 and L2 are the edges along the length, W1 and W2 those along the width,
-            with the edge band thickness on each.
+            Length and width are finished sizes. Cut size allows for the edge band. The small
+            drawings show which edges are banded, with the length running left to right.
+            <span className="no-print"> Click a panel to edit it.</span>
           </p>
           {groups.map((group) => (
             <MaterialGroup key={group.materialId} {...group} onEdit={(panel) => setOpen({ id: panel.id, isNew: false })} />
@@ -86,6 +89,7 @@ export function CutListPage() {
           <EdgeBandCard panels={panels} />
         </>
       )}
+      {adjusting && <AdjustDialog groups={groups} onClose={() => setAdjusting(false)} />}
       {open && openPanel && (
         <PanelDialog key={open.id} panel={openPanel} isNew={open.isNew} onClose={() => setOpen(null)} />
       )}

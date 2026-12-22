@@ -69,6 +69,12 @@
   padding-right: var(--space-3);
 }
 
+/* A number is right-aligned, so text in the next column needs more room */
+.data-table--lined .data-table__cell--numeric + td:not(.data-table__cell--numeric),
+.data-table--lined .data-table__heading--numeric + .data-table__heading:not(.data-table__heading--numeric) {
+  padding-left: var(--space-4);
+}
+
 .data-table__sub {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);

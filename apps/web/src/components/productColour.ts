@@ -1,4 +1,5 @@
 import type { Order } from '@squarefoot/core';
+import './productColour.css';
 
 const COLOURS = 8;
 

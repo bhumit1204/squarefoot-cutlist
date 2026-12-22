@@ -1,0 +1,81 @@
+.summary-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  /* Across the whole width, past the padding of the page */
+  margin: 0 calc(-1 * var(--space-6));
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -4px 16px rgb(24 32 43 / 0.08);
+}
+
+.summary-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--content-max-width);
+  min-height: var(--control-height);
+  margin: 0 auto;
+}
+
+.summary-bar__figures {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.summary-bar__figure {
+  transition: opacity var(--transition);
+}
+
+.summary-bar__figure--old {
+  opacity: 0.45;
+}
+
+.summary-bar__figure dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.summary-bar__figure dd {
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.summary-bar__figure--main dd {
+  color: var(--color-accent);
+}
+
+.summary-bar__figure .summary-bar__note {
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+/* The page has less padding here, see AppLayout.css */
+@media (max-width: 960px) {
+  .summary-bar {
+    margin: 0 calc(-1 * var(--space-5));
+    padding: var(--space-2) var(--space-5);
+  }
+}
+
+@media (max-width: 560px) {
+  /* The step bar still has its Next button */
+  .summary-bar .button {
+    display: none;
+  }
+
+  .summary-bar__figures {
+    flex: 1;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .summary-bar__figure dd {
+    font-size: var(--font-size-md);
+  }
+}

@@ -29,6 +29,11 @@ textarea {
   color: inherit;
 }
 
+html {
+  /* Keeps a focused field clear of the summary bar */
+  scroll-padding-bottom: 88px;
+}
+
 /* Typography */
 body {
   min-width: 320px;
