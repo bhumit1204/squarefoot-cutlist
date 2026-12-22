@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, buildPanels, cutSize, optimize, sampleSettings,
+  SAMPLE_IDS, buildPanels, cutSize, optimize, sampleSettings, sheetUsage,
   type GrainDirection, type OptimizeResult, type Panel, type Settings, type SheetRect,
 } from '../src';
 import { kitchen, recordFactory, tvUnit, wardrobe, withRules } from './helpers';
@@ -158,6 +158,17 @@ describe('whole jobs', () => {
     expect(result.perMaterial.map((m) => m.materialId).sort()).toEqual(
       [SAMPLE_IDS.ply18, SAMPLE_IDS.backPly6, SAMPLE_IDS.laminatePly18].sort(),
     );
+  });
+
+  it('adds up the use of all materials', () => {
+    const result = optimize(job, sampleSettings);
+    const all = sheetUsage(result.sheets, sampleSettings.materials);
+    // All sheets are the same size, so this is the average weighted by sheets: 5, 2 and 2.
+    const [ply, back, laminate] = result.perMaterial.map((m) => m.utilisation);
+    expect(all.sheets).toBe(9);
+    expect(Math.abs(all.utilisation - (5 * ply! + 2 * back! + 2 * laminate!) / 9)).toBeLessThan(1);
+    expect(all.utilisation + all.wastage).toBe(10_000);
+    expect(sheetUsage([], sampleSettings.materials)).toEqual({ sheets: 0, utilisation: 0, wastage: 0, usableOffcuts: 0 });
   });
 
   it('gives the same result every time', () => {

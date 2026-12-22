@@ -252,8 +252,7 @@ export interface SheetLayout {
   offcuts: SheetRect[];
 }
 
-export interface MaterialUsage {
-  materialId: string;
+export interface SheetUsage {
   sheets: number;
   /** Share of the full sheets that ends up in panels. */
   utilisation: BasisPoints;
@@ -261,6 +260,10 @@ export interface MaterialUsage {
   wastage: BasisPoints;
   /** Usable offcuts as a share of the full sheets. Part of `wastage`. */
   usableOffcuts: BasisPoints;
+}
+
+export interface MaterialUsage extends SheetUsage {
+  materialId: string;
 }
 
 export interface UnplacedPanel {

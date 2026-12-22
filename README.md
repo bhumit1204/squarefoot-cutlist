@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. The Settings, Job and Cut list screens work. Sheet layout and Quotation are still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. The Settings, Job, Cut list and Sheet layout screens work. Quotation is still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -26,7 +26,7 @@ pnpm build      # client build in apps/web/dist
   - [x] Settings
   - [x] Job
   - [x] Cut list
-  - [ ] Sheet layout
+  - [x] Sheet layout
   - [ ] Quotation
   - [ ] Printing
 
@@ -47,6 +47,12 @@ A job keeps its own copy of the settings, so changing a price doesn't alter a qu
 - **Editing a panel** changes its name, size, quantity, grain or edge band. Edits to a product's panel are kept with the product as `panelEdits`, so they survive when the product changes. Edited sizes and quantities stay as typed, and the Job screen says so. Edits can be undone and deleted parts put back.
 - **Adjusting a material** adds or subtracts mm on every panel of that material, hand-added ones too. The original sizes are kept, so setting it back to 0 undoes it.
 - `orderToCut(order)` gives the panels with the adjustments included. The optimizer and costing must be given its result, not the order itself.
+
+## Sheet layout screen
+
+- The optimizer runs in a Web Worker (`workers/optimizer.worker.ts`), so the screen stays usable. `useSheetLayout` starts it, stops it if the job changes, and keeps the last result for the other screens.
+- Panels are drawn to scale with their cut sizes. Dashed boxes are usable offcuts and grey is waste.
+- Panels that don't fit on a sheet are listed at the top. Nothing is laid out while the job has problems.
 
 ## Styling
 

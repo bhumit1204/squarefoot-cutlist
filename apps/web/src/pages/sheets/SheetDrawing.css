@@ -1,0 +1,45 @@
+.sheet-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border-strong);
+}
+
+.sheet-drawing__waste {
+  fill: var(--color-sheet-waste);
+}
+
+.sheet-drawing__piece rect {
+  stroke-width: 1.5px;
+  /* The same line thickness on every screen, however much the drawing is scaled */
+  vector-effect: non-scaling-stroke;
+}
+
+.sheet-drawing__piece--panel rect {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent);
+}
+
+.sheet-drawing__piece--offcut rect {
+  fill: var(--color-surface);
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 6 4;
+}
+
+.sheet-drawing__label {
+  fill: var(--color-text);
+  text-anchor: middle;
+}
+
+.sheet-drawing__dimension {
+  fill: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+}
+
+@media print {
+  .sheet-drawing {
+    /* Browsers leave out background colours on paper unless told otherwise */
+    print-color-adjust: exact;
+  }
+}

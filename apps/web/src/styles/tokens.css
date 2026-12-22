@@ -32,6 +32,9 @@
   --color-error-hover: #8f1d17;
   --color-error-soft: #fcebea;
 
+  /* Sheet drawings: waste, between and around the panels */
+  --color-sheet-waste: #dfe3e8;
+
   /* Type */
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-xs: 0.75rem; /* 12px */

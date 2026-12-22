@@ -14,6 +14,6 @@ export { clearPanelEdits, editPanel, removePanel, type PanelChanges } from './ed
 export { groupByMaterial, orderToCut, setSizeAdjustment, sizeAdjustmentFor } from './sizeAdjust';
 export { sampleCustomers, sampleOrder } from './sampleJob';
 export { cutSize } from './cutSize';
-export { optimize } from './optimizer/optimize';
+export { optimize, sheetUsage } from './optimizer/optimize';
 export { buildHardware, buildPanels, hingesForDoor } from './products/build';
 export { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';

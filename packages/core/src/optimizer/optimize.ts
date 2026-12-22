@@ -1,6 +1,6 @@
 import { cutSize } from '../cutSize';
 import type {
-  CuttingRules, MaterialUsage, OptimizeResult, Panel, Settings, SheetMaterial, SheetRect,
+  CuttingRules, OptimizeResult, Panel, Settings, SheetLayout, SheetMaterial, SheetRect, SheetUsage,
 } from '../types';
 import type { Orientation, PackedSheet, Piece } from './pack';
 import { findBestPacking } from './search';
@@ -26,14 +26,15 @@ function isUsableOffcut(rect: SheetRect, rules: CuttingRules): boolean {
 
 const area = (rects: SheetRect[]) => rects.reduce((sum, r) => sum + r.length * r.width, 0);
 
-function usageFor(
-  material: SheetMaterial, sheets: { placements: SheetRect[]; offcuts: SheetRect[] }[],
-): MaterialUsage {
-  const total = sheets.length * material.sheetLength * material.sheetWidth;
+/** How well the given sheets are used. They may be of different materials. */
+export function sheetUsage(sheets: SheetLayout[], materials: SheetMaterial[]): SheetUsage {
+  const total = sheets.reduce((sum, sheet) => {
+    const { sheetLength, sheetWidth } = materials.find((m) => m.id === sheet.materialId)!;
+    return sum + sheetLength * sheetWidth;
+  }, 0);
   const share = (part: number) => (total === 0 ? 0 : Math.round((part * 10_000) / total));
   const utilisation = share(area(sheets.flatMap((s) => s.placements)));
   return {
-    materialId: material.id,
     sheets: sheets.length,
     utilisation,
     wastage: total === 0 ? 0 : 10_000 - utilisation,
@@ -89,7 +90,7 @@ export function optimize(panels: Panel[], settings: Settings): OptimizeResult {
         .sort((a, b) => b.length * b.width - a.length * a.width),
     }));
     result.sheets.push(...layouts);
-    result.perMaterial.push(usageFor(material, layouts));
+    result.perMaterial.push({ materialId, ...sheetUsage(layouts, [material]) });
   }
   return result;
 }
