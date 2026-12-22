@@ -23,20 +23,23 @@ pnpm build      # client build in apps/web/dist
 - [x] c. Costing and GST
 - [x] d. Design tokens and app layout
 - [x] e. Web screens and printing
-  - [x] Settings
+  - [x] Setup
   - [x] Job
   - [x] Cut list
   - [x] Sheet layout
   - [x] Quotation
   - [x] Printing
 - [x] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
+- [x] g. Quick quote: job materials, product cards, size buttons, remembered choices
 
 ## Getting around
 
 - The step bar at the top goes through Job, Cut list, Sheets and Quotation.
 - The summary bar at the bottom of those screens shows products, panels, sheets and the total with GST. The total uses the pricing chosen on the Quotation screen. The figures fade for a moment while a change is worked out, and the bar says why if there is no total.
 
-## Settings screen
+## Setup screen
+
+For the owner, so it sits apart from the steps of a job, at the bottom of the sidebar. It has the materials, prices, rules, company details and the common sizes offered on the Job screen. In the code it is `settings`.
 
 Changes are saved as you type, in this browser only (`localStorage`). Another browser or computer starts with the samples, and so does this one after **Reset to samples** or clearing site data. An entry that isn't valid shows an error, and the last good value stays in use.
 
@@ -44,15 +47,27 @@ At least one sheet material, edge band, hinge, handle and hanging rod must remai
 
 ## Job screen
 
-It opens with a sample job and three sample customers from `packages/core/src/sampleJob.ts`. One job is kept at a time, so **New job** replaces it. Saved orders come in phase 3.
+A quote takes a few taps: type a name and phone number, tap a product or one of its widths, then **Show quotation**.
 
-A job keeps its own copy of the settings, so changing a price doesn't alter a quote you have already made. When the settings have changed, a notice on the job offers to update it. If something the job uses was deleted, the job asks for a new choice.
+- **Customer:** a name and phone number are enough. They are saved as you type. Earlier customers are listed below, and the name field searches them by name or phone. The address and state are asked on the Quotation screen, when a bill needs them. Until the state is known, GST is worked out as for your own state.
+- **Materials** are chosen once for the job. A product uses them unless **More options → Use different materials** is on.
+- **Add product** shows a card for each type. Tap the picture for the sizes used last, or a width below it to start with that width.
+- **Sizes** are buttons, from the common sizes in Setup. **Custom** shows a field to type in, and so does clicking a size on the sketch. The sketch is a front view, not a drawing to cut from.
+- **Price:** each product shows its price before GST, for its whole quantity. Whole sheets are shared between the products, so changing one can change the price of another.
+- **New products and jobs copy the last ones:** the materials, and the sizes and options of that product type. Quantities and cut list edits are not copied.
+- Jobs and products are numbered by themselves (JOB-001, Wardrobe 1). The pencil changes a name or number.
+- **New job** keeps the job you had under **Earlier jobs**, up to 50 of them in this browser. Orders saved for the whole business come in phase 3.
 
-Each product has a front view sketch that follows its sizes. Dashed lines are shelves, partitions and the hanging rod behind the doors. It is a picture, not a drawing to cut from. Materials, edge band, hardware and the sq.ft. rate are under **More options**, which opens by itself if one of them needs a new choice.
+**Wide backs:** a back that is too big for one sheet is cut in equal pieces, for example 2 pieces for an 1800 wide wardrobe. The cut list calls it "Back (2 pieces)". The product formulas give one piece, so `splitBack.ts` does this as a panel edit. A back edited by hand is left as typed.
+
+A job keeps its own copy of the settings, so changing a price doesn't alter a quote you have already made. When Setup has changed, a notice on the job offers to update it. If something the job uses was deleted, the job asks for a new choice.
+
+The Enter key goes to the next field, and number fields select their value, ready to type over.
 
 ## Cut list screen
 
-- **Click a row** to edit the panel. With the keyboard, press Tab to reach a panel's name, then Enter.
+- The list is read-only until **Edit mode** is on. That shows Add panel and Adjust sizes too.
+- **Click a row** in Edit mode to edit the panel. With the keyboard, press Tab to reach a panel's name, then Enter.
 - **The small drawing** in each row shows the banded edges, with the length left to right. In the code, top is `l1`, bottom `l2`, left `w1` and right `w2`.
 - **Editing a panel** changes its name, size, quantity, grain or edge band. Edits to a product's panel are kept with the product as `panelEdits`, so they survive when the product changes. Edited sizes and quantities stay as typed, and the Job screen says so. Edits can be undone and deleted parts put back.
 - **Adjust sizes** adds or subtracts mm on every panel of that material, hand-added ones too. The original sizes are kept, so setting it back to 0 undoes it.
@@ -68,6 +83,7 @@ Each product has a front view sketch that follows its sizes. Dashed lines are sh
 ## Quotation screen
 
 - The cost breakdown is for the business and is never printed. Only the quotation or bill is.
+- A bill needs the customer's state, and asks for it if it is missing. The address can be left out.
 - The choice of quotation or bill, and of cost or sq.ft. pricing, is saved in the browser with the job.
 - There is no price while a panel doesn't fit on a sheet, as its board would be missing from the cost. Items priced at ₹0 give a warning.
 - The bill's number is the job number and its date is today's. It has no HSN codes, terms or bank details yet.
@@ -126,7 +142,7 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Each door has the same gap on all sides, and door sizes round down to whole mm.
 - Doors are banded on all four edges and carcass parts on the front edge. The TV unit top is also banded at both ends.
 - Grain is vertical on wardrobe and kitchen doors, and horizontal on TV unit doors. It can be changed for each panel.
-- Sheet grain runs along the 2440 mm side. Panels turn on the sheet only if they have no grain. Shelves count as having none, so their grain may run front to back. This can be turned off in Settings, for example for wood-grain finishes.
+- Sheet grain runs along the 2440 mm side. Panels turn on the sheet only if they have no grain. Shelves count as having none, so their grain may run front to back. This can be turned off in Setup, for example for wood-grain finishes.
 - The sheet edge trim includes the blade's own width.
 - Whole sheets are charged, even if part of the last one is left over.
 - Edge band is charged by finished length, with nothing added for trimming waste.
@@ -134,11 +150,12 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - CGST and SGST are each worked out at half the GST rate and rounded to the paisa, so they are always equal.
 - Union territories without their own legislature are billed with SGST, not UTGST.
 - Bills are rounded to the nearest rupee, shown as a round-off line.
+- A back wider than a sheet is cut in equal pieces that meet edge to edge, with nothing added for a joint or a support behind it.
 - The hanging rod is the full width of its bay and is priced per metre.
 
 ## Sample values to replace
 
-Change these on the Settings screen. The starting values are in `packages/core/src/sampleSettings.ts`.
+Change these on the Setup screen. The starting values are in `packages/core/src/sampleSettings.ts`.
 
 | Group | Values |
 |---|---|
@@ -150,5 +167,6 @@ Change these on the Settings screen. The starting values are in `packages/core/s
 | Back panel | Groove method, 8 deep, 18 from the rear, 2 mm clearance |
 | Carcass | Plinth 75, kitchen rail 100 mm |
 | Hinges per door | 2 up to 900 mm, 3 up to 1600, 4 up to 2100, 5 above |
+| Common sizes | Widths, heights and depths of each product (mm) |
 | Business | Labour ₹150 per sq.ft., margin 20% on cost, GST 18% |
 | Company | Demo address in Pune, demo GSTIN, state (Maharashtra, 27) |

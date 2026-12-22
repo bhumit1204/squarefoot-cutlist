@@ -1,6 +1,7 @@
-import { formatDecimal, GST_STATES, type Customer, type Order, type QuotationAmounts } from '@squarefoot/core';
+import { formatDecimal, type Customer, type Order, type QuotationAmounts } from '@squarefoot/core';
 import { Logo } from '../../components/Logo';
 import { amount, amountInWords, rupees } from '../../format';
+import { stateName } from '../../states';
 import type { DocumentKind } from '../../state/storage';
 import './BillDocument.css';
 
@@ -10,11 +11,6 @@ interface Props {
   order: Order;
   customer: Customer;
 }
-
-const stateName = (code: string) => {
-  const state = GST_STATES.find((s) => s.code === code);
-  return state ? `${state.name} (${state.code})` : code;
-};
 
 /** The quotation or bill as the customer sees it: one A4 page on screen, and the same on paper. */
 export function BillDocument({ kind, amounts, order, customer }: Props) {
@@ -55,8 +51,12 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
           <dd>{order.number}</dd>
           <dt>Date</dt>
           <dd>{date}</dd>
-          <dt>Place of supply</dt>
-          <dd>{stateName(customer.stateCode)}</dd>
+          {customer.stateCode && (
+            <>
+              <dt>Place of supply</dt>
+              <dd>{stateName(customer.stateCode)}</dd>
+            </>
+          )}
         </dl>
       </div>
 

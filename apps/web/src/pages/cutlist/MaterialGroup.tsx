@@ -1,5 +1,5 @@
 import {
-  cutSize, formatDecimal, panelProblem, sizeAdjustmentFor, sqftHundredths, type GrainDirection, type Panel,
+  cutSize, formatDecimal, hasSplitBack, panelProblem, sizeAdjustmentFor, sqftHundredths, type GrainDirection, type Panel,
 } from '@squarefoot/core';
 import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
@@ -23,7 +23,8 @@ interface Props {
   materialId: string;
   /** With the size adjustment included. */
   panels: Panel[];
-  onEdit: (panel: Panel) => void;
+  /** Without it the list can only be read. */
+  onEdit: ((panel: Panel) => void) | undefined;
 }
 
 /** All panels of one material. */
@@ -38,6 +39,12 @@ export function MaterialGroup({ materialId, panels, onEdit }: Props) {
   const area = panels.reduce((n, p) => n + p.quantity * sqftHundredths(p.length, p.width), 0);
   const productName = (id: string | null) =>
     id === null ? 'Added by hand' : order.products.find((p) => p.id === id)?.name;
+
+  /** Done by the app, so not marked as edited. */
+  const isSplitBack = (panel: Panel) => {
+    const product = panel.partKey === 'back' && order.products.find((p) => p.id === panel.productId);
+    return product && hasSplitBack(product, order.settingsSnapshot);
+  };
 
   const cutSizeText = (panel: Panel) => {
     if (panelProblem(panel, order.settingsSnapshot)) return '–';
@@ -56,18 +63,20 @@ export function MaterialGroup({ materialId, panels, onEdit }: Props) {
         {panels.map((panel) => (
           // The whole row can be clicked. The button in it is for the keyboard and screen readers.
           <tr
-            key={panel.id} className="material-group__row"
-            onClick={(event) => {
+            key={panel.id} className={onEdit && 'material-group__row'}
+            onClick={onEdit && ((event) => {
               // The dialog puts the focus back here when it closes.
               event.currentTarget.querySelector('button')?.focus();
               onEdit(panel);
-            }}
+            })}
           >
             <td>
-              <button type="button" className="material-group__name" aria-label={`Edit ${panel.name}, ${productName(panel.productId)}`}>
-                {panel.name}
-              </button>{' '}
-              {panel.source === 'edited' && <Badge>Edited</Badge>}
+              {onEdit ? (
+                <button type="button" className="material-group__name" aria-label={`Edit ${panel.name}, ${productName(panel.productId)}`}>
+                  {panel.name}
+                </button>
+              ) : <span className="material-group__name">{panel.name}</span>}{' '}
+              {panel.source === 'edited' && !isSplitBack(panel) && <Badge>Edited</Badge>}
               <div className="data-table__sub">{productName(panel.productId)}</div>
             </td>
             <td className="data-table__cell--numeric">{panel.quantity}</td>

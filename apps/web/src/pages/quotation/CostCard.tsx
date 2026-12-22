@@ -43,7 +43,7 @@ export function CostCard({ cost, order, pricing }: { cost: CostBreakdown; order:
     <div className="stack no-print">
       {free.length > 0 && (
         <Notice tone="warning">
-          Priced at ₹0: {free.map((line) => line.name).join(', ')}. Check the prices in Settings, then update this job.
+          Priced at ₹0: {free.map((line) => line.name).join(', ')}. Check the prices in Setup, then update this job.
         </Notice>
       )}
       <Card title="Cost breakdown" description="Whole sheets are charged. This part is not printed." aside={<SampleBadge />}>

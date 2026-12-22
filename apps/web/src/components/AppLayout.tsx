@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { STEPS, type PageId } from '../routes';
 import './AppLayout.css';
+import { enterMovesOn } from './enterMovesOn';
 import { PrintHeader } from './PrintHeader';
 import { Sidebar } from './Sidebar';
 import { StepBar } from './StepBar';
@@ -23,7 +24,7 @@ export function AppLayout({ page, children }: { page: PageId; children: ReactNod
   return (
     <div className="app-layout">
       <Sidebar current={page} />
-      <main className="app-layout__main" ref={main} tabIndex={-1}>
+      <main className="app-layout__main" ref={main} tabIndex={-1} onKeyDown={enterMovesOn}>
         {/* The quotation and bill have their own header */}
         {page !== 'quotation' && <PrintHeader />}
         <div className="app-layout__content stack">

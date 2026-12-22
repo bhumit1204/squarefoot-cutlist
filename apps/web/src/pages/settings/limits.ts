@@ -5,3 +5,5 @@ export const SHEET_SIZE = { min: 100, max: 10_000 };
 export const SHEET_THICKNESS = { min: 1, max: 100 };
 export const BAND_THICKNESS = { decimals: 3, min: 1, max: 10_000 }; // microns shown as mm
 export const SMALL_GAP = { min: 0, max: 100 };
+/** Any side of a product, in mm. */
+export const PRODUCT_SIZE = { min: 100, max: 6000 };

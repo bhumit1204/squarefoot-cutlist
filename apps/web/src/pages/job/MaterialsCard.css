@@ -1,0 +1,14 @@
+.materials-card__list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.materials-card__list dt {
+  color: var(--color-text-muted);
+}
+
+.materials-card__list dd {
+  font-weight: var(--font-weight-medium);
+}

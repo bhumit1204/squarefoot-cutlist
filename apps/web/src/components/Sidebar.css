@@ -14,13 +14,27 @@
   padding: 0 var(--space-3) var(--space-5);
 }
 
+/* The list fills the height, so that Setup can sit at the bottom */
+.sidebar__nav {
+  display: flex;
+  flex: 1;
+}
+
 .sidebar__list {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-1);
 }
 
+.sidebar__setup {
+  margin-top: auto;
+}
+
 .sidebar__link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   color: var(--color-sidebar-text);
@@ -55,7 +69,6 @@
 }
 
 .sidebar__note {
-  margin-top: auto;
   padding: var(--space-4) var(--space-3) 0;
   font-size: var(--font-size-xs);
 }
@@ -81,7 +94,11 @@
   }
 
   .sidebar__list {
-    display: flex;
+    flex-direction: row;
+  }
+
+  .sidebar__setup {
+    margin: 0 0 0 auto;
   }
 
   .sidebar__note {

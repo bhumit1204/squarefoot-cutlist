@@ -7,6 +7,8 @@ const amountFormat = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, 
 /** 12345678 gives '1,23,456.78'. */
 export const amount = (paise: Paise) => amountFormat.format(paise / 100);
 export const rupees = (paise: Paise) => (paise < 0 ? `-₹${amount(-paise)}` : `₹${amount(paise)}`);
+/** For totals, which are always whole rupees. */
+export const wholeRupees = (paise: Paise) => rupees(paise).replace(/\.00$/, '');
 
 const ONES = [
   '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',

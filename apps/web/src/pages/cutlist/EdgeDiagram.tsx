@@ -16,7 +16,7 @@ export function EdgeDiagram({ edges, edgeBands }: { edges: PanelEdges; edgeBands
   const banded = SIDES.filter(({ side }) => edges[side]).map((s) => ({
     ...s, band: edgeBands.find((b) => b.id === edges[s.side]),
   }));
-  const lines = banded.map(({ name, band }) => `${name}: ${band?.name ?? 'no longer in Settings'}`);
+  const lines = banded.map(({ name, band }) => `${name}: ${band?.name ?? 'no longer in Setup'}`);
   const thicknesses = [...new Set(banded.map(({ band }) => (band ? formatDecimal(band.thickness, 3) : '?')))];
 
   return (

@@ -1,7 +1,8 @@
 .product-sketch {
   display: block;
-  width: 100%;
-  max-width: 240px;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
 .product-sketch rect,
@@ -40,9 +41,14 @@
   stroke-width: 1px;
 }
 
-.product-sketch__size {
-  fill: var(--color-text-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-anchor: middle;
+.editable-sketch {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.editable-sketch__width {
+  justify-self: center;
 }

@@ -15,6 +15,13 @@
   margin-bottom: var(--space-4);
 }
 
+.card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .card__description {
   max-width: 65ch;
   margin-top: var(--space-1);

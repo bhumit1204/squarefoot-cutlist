@@ -21,7 +21,7 @@ export function EdgeBandCard({ panels }: { panels: Panel[] }) {
           const band = edgeBands.find((b) => b.id === edgeBandId);
           return (
             <tr key={edgeBandId}>
-              <td>{band?.name ?? 'No longer in Settings'}</td>
+              <td>{band?.name ?? 'No longer in Setup'}</td>
               <td className="data-table__cell--numeric">{band ? formatDecimal(band.thickness, 3) : '?'}</td>
               <td className="data-table__cell--numeric">{(length / 1000).toFixed(2)}</td>
             </tr>

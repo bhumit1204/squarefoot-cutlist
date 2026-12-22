@@ -1,49 +1,70 @@
 import {
-  buildPanels, clearPanelEdits, formatDecimal, productProblem, putProduct, removeProduct, sqftHundredths,
-  type PanelEdit, type Product,
+  buildPanels, clearPanelEdits, formatDecimal, hasSplitBack, productProblem, removeProduct, saveProduct,
+  setOwnMaterials, sqftHundredths, type Paise, type PanelEdit, type Product, type UnplacedPanel,
 } from '@squarefoot/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DeleteButton } from '../../components/DeleteButton';
+import { InlineEdit } from '../../components/InlineEdit';
+import { LineIcon } from '../../components/LineIcon';
 import { Notice } from '../../components/Notice';
 import { NumberField } from '../../components/NumberField';
 import { productColour } from '../../components/productColour';
 import { RecordSelect } from '../../components/RecordSelect';
-import { SelectField } from '../../components/SelectField';
+import { SizeChips } from '../../components/SizeChips';
+import { Stepper } from '../../components/Stepper';
+import { Switch } from '../../components/Switch';
 import { TextField } from '../../components/TextField';
+import { rupees } from '../../format';
 import { useJob } from '../../state/JobContext';
 import { newRecord } from '../../state/records';
+import { useSettings } from '../../state/SettingsContext';
+import { lacksMaterial, MaterialFields } from './MaterialFields';
 import './ProductCard.css';
-import { ProductSketch } from './ProductSketch';
+import { EditableSketch } from './ProductSketch';
 
+const WIDTH = { min: 200, max: 6000 };
+const HEIGHT = { min: 100, max: 4000 };
+const DEPTH = { min: 100, max: 1500 };
 const SHELVES = { min: 0, max: 20 };
-const DOORS = [
-  { value: '1', label: '1' },
-  { value: '2', label: '2' },
-];
 
-const HEIGHT_HINT: Partial<Record<Product['type'], string>> = {
-  kitchenBase: 'Without legs and countertop',
-};
+interface Props {
+  product: Product;
+  /** Just added, so it takes the focus. */
+  isNew: boolean;
+  /** Before GST, for all units. undefined if there is none yet. */
+  price: Paise | undefined;
+  /** A new price is being worked out. */
+  priceIsOld: boolean;
+  /** Its panels that fit on no sheet. */
+  unplaced: UnplacedPanel[];
+}
 
-export function ProductCard({ product, isNew }: { product: Product; isNew: boolean }) {
+export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Props) {
   const { order, updateOrder } = useJob();
+  const presets = useSettings().settings.sizePresets[product.type];
   const settings = order.settingsSnapshot;
-  const { materials, edgeBands, hardware } = settings;
+  const { hardware } = settings;
   const problem = productProblem(product, settings);
 
-  // Open while something under More options was deleted in Settings and needs a new choice.
-  const [showMore, setShowMore] = useState(false);
-  const isMissing = (list: { id: string }[], ...ids: string[]) => ids.some((id) => !list.some((x) => x.id === id));
+  // The materials aren't in view, but a product with its own may need a new choice.
+  const isMissing = (...ids: string[]) => ids.some((id) => !hardware.some((h) => h.id === id));
   const needsChoice =
-    isMissing(materials, product.carcassMaterialId, product.shutterMaterialId, product.backMaterialId) ||
-    isMissing(edgeBands, product.carcassEdgeBandId, product.shutterEdgeBandId) ||
-    isMissing(hardware, product.hingeId, product.handleId, ...(product.type === 'wardrobe' ? [product.options.rodId] : []));
+    (product.ownMaterials && lacksMaterial(product, settings)) ||
+    isMissing(product.hingeId, product.handleId, ...(product.type === 'wardrobe' ? [product.options.rodId] : []));
+  const [showMore, setShowMore] = useState(false);
   if (needsChoice && !showMore) setShowMore(true);
+  const [showDepth, setShowDepth] = useState(false);
+
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isNew) frame.current?.focus();
+  }, [isNew]);
 
   const save = (next: Product) =>
-    updateOrder(putProduct(order, { ...next, updatedAt: new Date().toISOString() }, newRecord));
+    updateOrder(saveProduct(order, { ...next, updatedAt: new Date().toISOString() }, newRecord));
   /** For the fields that every product has. */
   const change = (changes: Partial<Omit<Product, 'type' | 'options'>>) =>
     save({ ...product, ...changes } as Product);
@@ -52,72 +73,100 @@ export function ProductCard({ product, isNew }: { product: Product; isNew: boole
   };
 
   // Sizes and quantities typed in the cut list stay as they are when the product changes.
-  const isFixed = (edit: PanelEdit) =>
-    !edit.removed && (edit.length ?? edit.width ?? edit.quantity) !== undefined;
-  const fixedCount = Object.values(product.panelEdits ?? {}).filter(isFixed).length;
+  const backIsSplit = hasSplitBack(product, settings);
+  const isFixed = (edit: PanelEdit, key: string) =>
+    !edit.removed && !(key === 'back' && backIsSplit) && (edit.length ?? edit.width ?? edit.quantity) !== undefined;
+  const fixedCount = Object.entries(product.panelEdits ?? {}).filter(([key, edit]) => isFixed(edit, key)).length;
+  const undoFixed = () => {
+    const undone = clearPanelEdits(order, product.id, isFixed, newRecord);
+    // The back may need splitting again.
+    updateOrder(saveProduct(undone, undone.products.find((p) => p.id === product.id)!, newRecord));
+  };
+
+  const width = { ...WIDTH, value: product.width, onChange: (value: number) => change({ width: value }) };
+  const height = { ...HEIGHT, value: product.height, onChange: (value: number) => change({ height: value }) };
+  const shelves = (value: number, onChange: (shelves: number) => void) => (
+    <Stepper label="Shelves" {...SHELVES} value={value} onChange={onChange} />
+  );
 
   return (
-    <Card
-      title={product.name}
-      description={problem ? undefined : summary(product, settings)}
-      aside={<DeleteButton name={product.name} onClick={remove} />}
-    >
-      {problem && (
-        <div className="product-card__notice">
-          <Notice tone="error">{problem}</Notice>
-        </div>
-      )}
-      {fixedCount > 0 && (
-        <div className="product-card__notice">
-          <Notice
-            tone="warning"
-            action={<Button onClick={() => updateOrder(clearPanelEdits(order, product.id, isFixed, newRecord))}>Undo those edits</Button>}
-          >
-            {fixedCount === 1 ? '1 part has a size or quantity' : `${fixedCount} parts have sizes or quantities`} typed in the cut list. They won’t follow changes made here.
-          </Notice>
-        </div>
-      )}
-      <div className="product-card__layout">
-        <ProductSketch product={product} settings={settings} colour={productColour(order, product.id)} />
-        <div>
-          <div className="product-card__fields">
-            <TextField label="Name" required selectOnMount={isNew} value={product.name} onChange={(name) => change({ name })} />
-            <NumberField label="Width (mm)" min={200} max={6000} value={product.width} onChange={(width) => change({ width })} />
-            <NumberField label="Height (mm)" hint={HEIGHT_HINT[product.type]} min={100} max={4000} value={product.height} onChange={(height) => change({ height })} />
-            <NumberField label="Depth (mm)" hint="Including the shutter" min={100} max={1500} value={product.depth} onChange={(depth) => change({ depth })} />
-            <NumberField label="Quantity" min={1} max={500} value={product.quantity} onChange={(quantity) => change({ quantity })} />
-            {product.type === 'wardrobe' && (
-              <NumberField label="Shelves" hint="As well as the loft shelf" {...SHELVES} value={product.options.shelves} onChange={(shelves) => save({ ...product, options: { ...product.options, shelves } })} />
-            )}
-            {product.type === 'kitchenBase' && (
-              <>
-                <SelectField label="Doors" options={DOORS} value={product.options.doors === 1 ? '1' : '2'} onChange={(doors) => save({ ...product, options: { ...product.options, doors: doors === '1' ? 1 : 2 } })} />
-                <NumberField label="Shelves" {...SHELVES} value={product.options.shelves} onChange={(shelves) => save({ ...product, options: { ...product.options, shelves } })} />
-              </>
-            )}
-            {product.type === 'tvUnit' && (
-              <NumberField label="Shelves" hint="In the open middle" {...SHELVES} value={product.options.openShelves} onChange={(openShelves) => save({ ...product, options: { openShelves } })} />
-            )}
+    <div ref={frame} className="product-card" tabIndex={-1} role="group" aria-label={product.name}>
+      <Card
+        title={product.name}
+        titleAction={
+          <InlineEdit label={`Rename ${product.name}`} shown={<LineIcon name="edit" />}>
+            <TextField label="Product name" hideLabel required selectOnMount value={product.name} onChange={(name) => change({ name })} />
+          </InlineEdit>
+        }
+        description={problem ? undefined : summary(product, settings)}
+        aside={
+          <div className="row">
+            {product.ownMaterials && <Badge>Different materials</Badge>}
+            <DeleteButton name={product.name} onClick={remove} />
           </div>
-          <details className="product-card__more" open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
-            <summary className="product-card__more-title">More options</summary>
-            <div className="form-grid">
-              <RecordSelect label="Carcass material" records={materials} value={product.carcassMaterialId} onChange={(carcassMaterialId) => change({ carcassMaterialId })} />
-              <RecordSelect label="Shutter material" records={materials} value={product.shutterMaterialId} onChange={(shutterMaterialId) => change({ shutterMaterialId })} />
-              <RecordSelect label="Back material" records={materials} value={product.backMaterialId} onChange={(backMaterialId) => change({ backMaterialId })} />
-              <RecordSelect label="Carcass edge band" records={edgeBands} value={product.carcassEdgeBandId} onChange={(carcassEdgeBandId) => change({ carcassEdgeBandId })} />
-              <RecordSelect label="Shutter edge band" records={edgeBands} value={product.shutterEdgeBandId} onChange={(shutterEdgeBandId) => change({ shutterEdgeBandId })} />
-              <RecordSelect label="Hinge" records={hardware.filter((h) => h.kind === 'hinge')} value={product.hingeId} onChange={(hingeId) => change({ hingeId })} />
-              <RecordSelect label="Handle" records={hardware.filter((h) => h.kind === 'handle')} value={product.handleId} onChange={(handleId) => change({ handleId })} />
-              {product.type === 'wardrobe' && (
-                <RecordSelect label="Hanging rod" records={hardware.filter((h) => h.kind === 'rod')} value={product.options.rodId} onChange={(rodId) => save({ ...product, options: { ...product.options, rodId } })} />
+        }
+      >
+        {problem && <div className="product-card__notice"><Notice tone="error">{problem}</Notice></div>}
+        {unplaced.length > 0 && (
+          <div className="product-card__notice">
+            <Notice tone="error">
+              {unplaced.map(({ panelId, reason }) => (
+                <p key={panelId}>{order.panels.find((p) => p.id === panelId)?.name}: {reason}.</p>
+              ))}
+            </Notice>
+          </div>
+        )}
+        {fixedCount > 0 && (
+          <div className="product-card__notice">
+            <Notice tone="warning" action={<Button onClick={undoFixed}>Undo those edits</Button>}>
+              {fixedCount === 1 ? '1 part has a size or quantity' : `${fixedCount} parts have sizes or quantities`} typed in the cut list. They won’t follow changes made here.
+            </Notice>
+          </div>
+        )}
+        <div className="product-card__layout">
+          <EditableSketch product={product} settings={settings} colour={productColour(order, product.id)} width={width} height={height} />
+          <div className="product-card__choices">
+            <p className={`product-card__price${priceIsOld ? ' product-card__price--old' : ''}`}>
+              {price === undefined ? '–' : rupees(price)} <span className="product-card__price-note">before GST</span>
+            </p>
+            <SizeChips label="Width" presets={presets.widths} {...width} />
+            <SizeChips label="Height" hint={product.type === 'kitchenBase' ? 'Without legs and countertop' : undefined} presets={presets.heights} {...height} />
+            {showDepth || !presets.depths.includes(product.depth) ? (
+              <SizeChips label="Depth" hint="Including the shutter" presets={presets.depths} {...DEPTH} value={product.depth} onChange={(depth) => change({ depth })} />
+            ) : (
+              <button type="button" className="product-card__depth" onClick={() => setShowDepth(true)}>Depth {product.depth} mm. Change</button>
+            )}
+            <div className="product-card__steppers">
+              <Stepper label="Quantity" min={1} max={500} typed value={product.quantity} onChange={(quantity) => change({ quantity })} />
+              {product.type === 'wardrobe' && shelves(product.options.shelves, (n) => save({ ...product, options: { ...product.options, shelves: n } }))}
+              {product.type === 'kitchenBase' && (
+                <>
+                  <Stepper label="Doors" min={1} max={2} value={product.options.doors} onChange={(n) => save({ ...product, options: { ...product.options, doors: n === 1 ? 1 : 2 } })} />
+                  {shelves(product.options.shelves, (n) => save({ ...product, options: { ...product.options, shelves: n } }))}
+                </>
               )}
-              <NumberField label="Rate (₹ per sq.ft.)" hint="For sq.ft. pricing. 0 if not used" decimals={2} min={0} max={1_00_000_00} value={product.sqftRate ?? 0} onChange={(sqftRate) => change({ sqftRate })} />
+              {product.type === 'tvUnit' && shelves(product.options.openShelves, (n) => save({ ...product, options: { openShelves: n } }))}
             </div>
-          </details>
+            <details className="product-card__more" open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
+              <summary className="product-card__more-title">More options</summary>
+              <Switch
+                label="Use different materials" checked={product.ownMaterials ?? false}
+                onChange={(own) => updateOrder(setOwnMaterials(order, product, own, newRecord))}
+              />
+              <div className="form-grid">
+                {product.ownMaterials && <MaterialFields value={product} settings={settings} onChange={change} />}
+                <RecordSelect label="Hinge" records={hardware.filter((h) => h.kind === 'hinge')} value={product.hingeId} onChange={(hingeId) => change({ hingeId })} />
+                <RecordSelect label="Handle" records={hardware.filter((h) => h.kind === 'handle')} value={product.handleId} onChange={(handleId) => change({ handleId })} />
+                {product.type === 'wardrobe' && (
+                  <RecordSelect label="Hanging rod" records={hardware.filter((h) => h.kind === 'rod')} value={product.options.rodId} onChange={(rodId) => save({ ...product, options: { ...product.options, rodId } })} />
+                )}
+                <NumberField label="Rate (₹ per sq.ft.)" hint="For sq.ft. pricing. 0 if not used" decimals={2} min={0} max={1_00_000_00} value={product.sqftRate ?? 0} onChange={(sqftRate) => change({ sqftRate })} />
+              </div>
+            </details>
+          </div>
         </div>
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
 

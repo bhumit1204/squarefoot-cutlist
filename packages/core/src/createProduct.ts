@@ -1,7 +1,5 @@
-import type { HardwareKind, NewRecord, Product, ProductBase, Settings } from './types';
-
-/** Boards at least this thick are offered for carcasses and shutters, thinner ones for backs. */
-const THICK_BOARD = 12;
+import { defaultMaterials, pickMaterials } from './jobMaterials';
+import type { HardwareKind, MaterialSet, NewRecord, Product, ProductBase, Settings } from './types';
 
 const NAMES: Record<Product['type'], string> = {
   wardrobe: 'Wardrobe',
@@ -9,57 +7,77 @@ const NAMES: Record<Product['type'], string> = {
   tvUnit: 'TV unit',
 };
 
-function firstOfKind(settings: Settings, kind: HardwareKind): string {
-  const item = settings.hardware.find((h) => h.kind === kind);
-  if (!item) throw new Error(`Add a ${kind} in Settings first`);
+/** The remembered item, or the first of its kind if that one is gone. */
+function hardwareId(settings: Settings, kind: HardwareKind, remembered?: string): string {
+  const items = settings.hardware.filter((h) => h.kind === kind);
+  const item = items.find((h) => h.id === remembered) ?? items[0];
+  if (!item) throw new Error(`Add a ${kind} in Setup first`);
   return item.id;
 }
 
-/** The first of these that isn't taken: Wardrobe, Wardrobe 2, Wardrobe 3… */
+/** The first of these that isn't taken: Wardrobe 1, Wardrobe 2, Wardrobe 3… */
 function freeName(base: string, existing: Product[]): string {
   const taken = new Set(existing.map((p) => p.name));
-  let name = base;
-  for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
-  return name;
+  // Older jobs have a first product without a number.
+  let n = taken.has(base) ? 2 : 1;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
 }
 
-/**
- * A product with standard sizes. It takes its materials from the last product in the job,
- * as most jobs use the same ones throughout.
- */
+export interface ProductDefaults {
+  /** The job's materials. Without them, those of the last product are used. */
+  materials?: MaterialSet;
+  /** Earlier products, as from `rememberProducts`. The new one copies the sizes and options of its type. */
+  remembered?: Product[];
+}
+
+/** The product of each type that was changed last, from this job or else from earlier ones. */
+export function rememberProducts(remembered: Product[], products: Product[]): Product[] {
+  const last = new Map<Product['type'], Product>();
+  for (const product of [...remembered, ...products]) {
+    const other = last.get(product.type);
+    if (!other || product.updatedAt >= other.updatedAt) last.set(product.type, product);
+  }
+  return [...last.values()];
+}
+
+/** A product with the sizes and options used last, or standard ones the first time. */
 export function createProduct(
   type: Product['type'], existing: Product[], settings: Settings, newRecord: NewRecord,
+  { materials, remembered = [] }: ProductDefaults = {},
 ): Product {
-  const { materials, edgeBands } = settings;
-  const board = materials.find((m) => m.thickness >= THICK_BOARD) ?? materials[0]!;
-  const back = materials.find((m) => m.thickness < THICK_BOARD) ?? materials[0]!;
-  const bands = [...edgeBands].sort((a, b) => a.thickness - b.thickness);
-  const last = existing.at(-1);
-  const sameType = existing.findLast((p) => p.type === type);
+  const known = rememberProducts(remembered, existing);
+  const lastOf = <T extends Product['type']>(wanted: T) =>
+    known.find((p): p is Extract<Product, { type: T }> => p.type === wanted);
+  const same = lastOf(type);
+  const latest = existing.at(-1) ?? same;
 
   const base: Omit<ProductBase, 'width' | 'height' | 'depth'> = {
     ...newRecord(),
     name: freeName(NAMES[type], existing),
     quantity: 1,
-    carcassMaterialId: last?.carcassMaterialId ?? board.id,
-    backMaterialId: last?.backMaterialId ?? back.id,
-    shutterMaterialId: last?.shutterMaterialId ?? board.id,
-    carcassEdgeBandId: last?.carcassEdgeBandId ?? bands[0]!.id,
-    shutterEdgeBandId: last?.shutterEdgeBandId ?? bands.at(-1)!.id,
-    hingeId: last?.hingeId ?? firstOfKind(settings, 'hinge'),
-    handleId: last?.handleId ?? firstOfKind(settings, 'handle'),
-    ...(sameType?.sqftRate && { sqftRate: sameType.sqftRate }),
+    ...(materials ?? (latest ? pickMaterials(latest) : defaultMaterials(settings))),
+    hingeId: hardwareId(settings, 'hinge', latest?.hingeId),
+    handleId: hardwareId(settings, 'handle', latest?.handleId),
+    ...(same?.sqftRate && { sqftRate: same.sqftRate }),
   };
+  const sizes = (width: number, height: number, depth: number) =>
+    same ? { width: same.width, height: same.height, depth: same.depth } : { width, height, depth };
 
   switch (type) {
-    case 'wardrobe':
+    case 'wardrobe': {
+      const options = lastOf('wardrobe')?.options;
       return {
-        ...base, type, width: 1200, height: 2100, depth: 600,
-        options: { shelves: 4, rodId: firstOfKind(settings, 'rod') },
+        ...base, type, ...sizes(1200, 2100, 600),
+        options: { shelves: options?.shelves ?? 4, rodId: hardwareId(settings, 'rod', options?.rodId) },
       };
+    }
     case 'kitchenBase':
-      return { ...base, type, width: 600, height: 720, depth: 580, options: { doors: 2, shelves: 1 } };
+      return {
+        ...base, type, ...sizes(600, 720, 580),
+        options: { doors: 2, shelves: 1, ...lastOf('kitchenBase')?.options },
+      };
     case 'tvUnit':
-      return { ...base, type, width: 1800, height: 450, depth: 400, options: { openShelves: 1 } };
+      return { ...base, type, ...sizes(1800, 450, 400), options: { openShelves: 1, ...lastOf('tvUnit')?.options } };
   }
 }

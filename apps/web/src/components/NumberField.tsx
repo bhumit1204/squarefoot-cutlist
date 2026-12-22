@@ -11,10 +11,11 @@ interface Props extends FieldProps {
   /** Limits, in the stored unit. */
   min: number;
   max: number;
+  autoFocus?: boolean;
 }
 
 /** Passes on a number only when it is valid. Until then the last good value stays in use. */
-export function NumberField({ value, onChange, decimals = 0, min, max, ...field }: Props) {
+export function NumberField({ value, onChange, decimals = 0, min, max, autoFocus, ...field }: Props) {
   const show = (n: number) => formatDecimal(n, decimals);
   const [text, setText] = useState(() => show(value));
   const [lastValue, setLastValue] = useState(value);
@@ -46,6 +47,9 @@ export function NumberField({ value, onChange, decimals = 0, min, max, ...field 
           type="text"
           inputMode={decimals === 0 ? 'numeric' : 'decimal'}
           autoComplete="off"
+          autoFocus={autoFocus}
+          // Ready to type over
+          onFocus={(event) => event.target.select()}
           value={text}
           onChange={(event) => {
             setText(event.target.value);

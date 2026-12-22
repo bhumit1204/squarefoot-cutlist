@@ -1,8 +1,11 @@
 import { Badge, SampleBadge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Chip } from '../components/Chip';
 import { PageHeader } from '../components/PageHeader';
 import { StatCard } from '../components/StatCard';
+import { Stepper } from '../components/Stepper';
+import { Switch } from '../components/Switch';
 import './StyleGuidePage.css';
 
 const COLOURS = [
@@ -37,6 +40,15 @@ export function StyleGuidePage() {
           <Button>Secondary</Button>
           <Button variant="danger">Danger</Button>
           <Button variant="primary" disabled>Disabled</Button>
+        </div>
+      </Card>
+      <Card title="Choices">
+        <div className="row">
+          <Chip selected>1200</Chip>
+          <Chip selected={false}>1500</Chip>
+          <Stepper label="Quantity" min={0} max={9} value={3} onChange={() => {}} />
+          <Switch label="On" checked onChange={() => {}} />
+          <Switch label="Off" checked={false} onChange={() => {}} />
         </div>
       </Card>
       <Card title="Badges">

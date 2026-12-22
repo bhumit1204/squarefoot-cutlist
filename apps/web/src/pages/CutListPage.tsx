@@ -10,6 +10,7 @@ import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
+import { Switch } from '../components/Switch';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
 import { AdjustDialog } from './cutlist/AdjustDialog';
@@ -22,6 +23,7 @@ const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
   const { customers, order, saved, updateOrder } = useJob();
+  const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [open, setOpen] = useState<{ id: string; isNew: boolean } | null>(null);
   const customer = customers.find((c) => c.id === order.customerId);
@@ -50,8 +52,9 @@ export function CutListPage() {
         actions={
           <>
             {panels.length > 0 && <PrintButton />}
-            {panels.length > 0 && <Button onClick={() => setAdjusting(true)}>Adjust sizes</Button>}
-            <Button variant="primary" onClick={addPanel}>Add panel</Button>
+            {editing && panels.length > 0 && <Button onClick={() => setAdjusting(true)}>Adjust sizes</Button>}
+            {editing && <Button onClick={addPanel}>Add panel</Button>}
+            <Switch label="Edit mode" checked={editing} onChange={setEditing} />
           </>
         }
       />
@@ -63,14 +66,14 @@ export function CutListPage() {
         return removed > 0 && (
           <Notice
             key={product.id} tone="warning"
-            action={<Button onClick={() => updateOrder(clearPanelEdits(order, product.id, isRemoved, newRecord))}>Put back</Button>}
+            action={editing && <Button onClick={() => updateOrder(clearPanelEdits(order, product.id, isRemoved, newRecord))}>Put back</Button>}
           >
             {removed === 1 ? '1 part' : `${removed} parts`} of {product.name} deleted from this list.
           </Notice>
         );
       })}
       {panels.length === 0 ? (
-        <EmptyState title="No panels yet">Add a product on the Job screen, or add a panel here.</EmptyState>
+        <EmptyState title="No panels yet">Add a product on the Job screen, or switch on Edit mode to add a panel.</EmptyState>
       ) : (
         <>
           <div className="card-grid">
@@ -81,10 +84,10 @@ export function CutListPage() {
           <p className="cut-list__key">
             Length and width are finished sizes. Cut size allows for the edge band. The small
             drawings show which edges are banded, with the length running left to right.
-            <span className="no-print"> Click a panel to edit it.</span>
+            {editing && <span className="no-print"> Click a panel to edit it.</span>}
           </p>
           {groups.map((group) => (
-            <MaterialGroup key={group.materialId} {...group} onEdit={(panel) => setOpen({ id: panel.id, isNew: false })} />
+            <MaterialGroup key={group.materialId} {...group} onEdit={editing ? (panel) => setOpen({ id: panel.id, isNew: false }) : undefined} />
           ))}
           <EdgeBandCard panels={panels} />
         </>

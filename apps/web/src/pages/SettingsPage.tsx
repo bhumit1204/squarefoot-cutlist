@@ -10,6 +10,7 @@ import { HingesCard } from './settings/HingesCard';
 import { MaterialsCard } from './settings/MaterialsCard';
 import { PricingCard } from './settings/PricingCard';
 import { RulesCard } from './settings/RulesCard';
+import { SizePresetsCard } from './settings/SizePresetsCard';
 
 export function SettingsPage() {
   const { saved, reset } = useSettings();
@@ -17,7 +18,7 @@ export function SettingsPage() {
   const [resets, setResets] = useState(0);
 
   const resetAll = () => {
-    if (!window.confirm('Replace all your settings with the samples? This cannot be undone.')) return;
+    if (!window.confirm('Replace everything in Setup with the samples? This cannot be undone.')) return;
     reset();
     setResets((n) => n + 1);
   };
@@ -25,8 +26,8 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader
-        title="Settings"
-        description="Materials, rates and rules. Changes are saved as you type, in this browser only."
+        title="Setup"
+        description="For the owner: materials, rates, rules and common sizes. Changes are saved as you type, in this browser only."
         actions={<Button onClick={resetAll}>Reset to samples</Button>}
       />
       <SaveWarning saved={saved} />
@@ -34,6 +35,7 @@ export function SettingsPage() {
         <MaterialsCard />
         <EdgeBandsCard />
         <HardwareCard />
+        <SizePresetsCard />
         <RulesCard />
         <HingesCard />
         <PricingCard />

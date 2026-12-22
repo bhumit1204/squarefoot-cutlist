@@ -30,8 +30,6 @@ const SHEET = { sheetLength: 2440, sheetWidth: 1220 };
 /** Every rate, rule and tax value here is a sample — replace with your values. */
 export const sampleSettings: Settings = {
   ...record(100),
-  // Jobs made with other settings show a notice, so change this along with the values below.
-  updatedAt: '2026-12-22T00:00:00.000Z',
   materials: [
     { ...record(1), name: '18mm BWP ply', colour: 'White', thickness: 18, ...SHEET, hasGrain: true, pricePerSheet: 3_200_00 },
     { ...record(2), name: '18mm MDF', colour: 'Plain', thickness: 18, ...SHEET, hasGrain: false, pricePerSheet: 1_900_00 },
@@ -74,6 +72,11 @@ export const sampleSettings: Settings = {
   labour: { mode: 'perSqft', rate: 150_00 },
   margin: 2000,
   gst: 1800,
+  sizePresets: {
+    wardrobe: { widths: [900, 1200, 1500, 1800], heights: [2100, 2400], depths: [600] },
+    kitchenBase: { widths: [450, 600, 800, 900], heights: [720], depths: [580] },
+    tvUnit: { widths: [1200, 1500, 1800, 2100], heights: [450, 600], depths: [400] },
+  },
   company: {
     name: 'SquareFoot Innovations',
     // Marked as demo values because they are printed on every document.

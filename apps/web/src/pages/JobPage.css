@@ -1,0 +1,6 @@
+.job__top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}

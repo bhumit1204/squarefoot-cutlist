@@ -14,13 +14,15 @@ interface Page {
   component: ComponentType;
 }
 
+/** For the owner, so apart from the steps of a job. */
+export const SETUP_PAGE: Page = { id: 'settings', title: 'Setup (owner)', component: SettingsPage };
+
 /** In the order the work is done. */
 export const NAV_PAGES: Page[] = [
   { id: 'job', title: 'Job', component: JobPage },
   { id: 'cut-list', title: 'Cut list', component: CutListPage },
   { id: 'sheets', title: 'Sheet layout', component: SheetLayoutPage },
   { id: 'quotation', title: 'Quotation', component: QuotationPage },
-  { id: 'settings', title: 'Settings', component: SettingsPage },
 ];
 if (import.meta.env.DEV) {
   NAV_PAGES.push({ id: 'style-guide', title: 'Style guide', component: StyleGuidePage });
@@ -53,5 +55,5 @@ function subscribe(onChange: () => void) {
  */
 export function useCurrentPage(): Page {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
-  return NAV_PAGES.find((page) => pageLink(page.id) === hash) ?? NAV_PAGES[0]!;
+  return [...NAV_PAGES, SETUP_PAGE].find((page) => pageLink(page.id) === hash) ?? NAV_PAGES[0]!;
 }

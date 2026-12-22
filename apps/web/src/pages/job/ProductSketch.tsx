@@ -1,10 +1,10 @@
 import type { Product, Settings } from '@squarefoot/core';
+import { InlineEdit } from '../../components/InlineEdit';
+import { NumberField } from '../../components/NumberField';
 import './ProductSketch.css';
 
-/** The largest the product is drawn. */
-const BOX = { width: 176, height: 140 };
-/** Room beside and below it for the two dimensions. */
-const VIEW = { width: 200, belowProduct: 20 };
+/** The largest a product is drawn, in pixels. */
+const SIZES = { small: { width: 150, height: 110 }, large: { width: 300, height: 280 } };
 
 interface Rect { x: number; y: number; width: number; height: number }
 interface Line { x1: number; y1: number; x2: number; y2: number }
@@ -82,37 +82,65 @@ function draw(product: Product, settings: Settings): Drawing {
   }
 }
 
-/** A small front view that follows the sizes. `colour` is a product colour class. */
-export function ProductSketch({ product, settings, colour }: { product: Product; settings: Settings; colour: string }) {
+interface SketchProps {
+  product: Product;
+  settings: Settings;
+  /** A product colour class. */
+  colour: string;
+}
+
+/** The front view, to scale. Its size in the page follows the size of the product. */
+export function ProductSketch({ product, settings, colour, size }: SketchProps & { size: keyof typeof SIZES }) {
   const { width, height } = product;
-  const scale = Math.min(BOX.width / width, BOX.height / height);
-  const left = (BOX.width - width * scale) / 2;
-  const viewHeight = height * scale + VIEW.belowProduct;
+  const box = SIZES[size];
+  const scale = Math.min(box.width / width, box.height / height);
   const { boards, doors, hidden, shelves } = draw(product, settings);
   // Sizes that can't be made could give a door less than nothing.
-  const box = (r: Rect) => ({ x: r.x, y: r.y, width: Math.max(0, r.width), height: Math.max(0, r.height) });
+  const visible = (r: Rect) => ({ x: r.x, y: r.y, width: Math.max(0, r.width), height: Math.max(0, r.height) });
 
   return (
-    <svg className={`product-sketch ${colour}`} viewBox={`0 0 ${VIEW.width} ${viewHeight}`} role="img" aria-label={`Front view, ${width} mm wide and ${height} mm high`}>
-      <g transform={`translate(${left + 1} 1) scale(${scale})`}>
-        <rect className="product-sketch__body" width={width} height={height} />
-        {boards.map((r, i) => <rect key={i} className="product-sketch__board" {...box(r)} />)}
-        {shelves.map((line, i) => <line key={i} className="product-sketch__shelf" {...line} />)}
-        {doors.map(({ handle, ...r }, i) => {
-          const x = handle === 'left' ? r.x + r.width * 0.08 : r.x + r.width * 0.92;
-          const y = r.y + r.height / 2;
-          const half = Math.min(80, r.height * 0.15);
-          return (
-            <g key={i}>
-              <rect className="product-sketch__door" {...box(r)} />
-              <line className="product-sketch__handle" x1={x} x2={x} y1={y - half} y2={y + half} />
-            </g>
-          );
-        })}
-        {hidden.map((line, i) => <line key={i} className="product-sketch__hidden" {...line} />)}
-      </g>
-      <text className="product-sketch__size" x={left + (width * scale) / 2} y={viewHeight - 4}>{width}</text>
-      <text className="product-sketch__size" transform={`translate(${left + width * scale + 14} ${(height * scale) / 2}) rotate(-90)`}>{height}</text>
+    <svg
+      className={`product-sketch ${colour}`} width={width * scale} height={height * scale} viewBox={`0 0 ${width} ${height}`}
+      role="img" aria-label={`Front view, ${width} mm wide and ${height} mm high`}
+    >
+      <rect className="product-sketch__body" width={width} height={height} />
+      {boards.map((r, i) => <rect key={i} className="product-sketch__board" {...visible(r)} />)}
+      {shelves.map((line, i) => <line key={i} className="product-sketch__shelf" {...line} />)}
+      {doors.map(({ handle, ...r }, i) => {
+        const x = handle === 'left' ? r.x + r.width * 0.08 : r.x + r.width * 0.92;
+        const y = r.y + r.height / 2;
+        const half = Math.min(80, r.height * 0.15);
+        return (
+          <g key={i}>
+            <rect className="product-sketch__door" {...visible(r)} />
+            <line className="product-sketch__handle" x1={x} x2={x} y1={y - half} y2={y + half} />
+          </g>
+        );
+      })}
+      {hidden.map((line, i) => <line key={i} className="product-sketch__hidden" {...line} />)}
     </svg>
+  );
+}
+
+interface Side {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+}
+
+/** The front view with its two sizes, which can be clicked and typed over. */
+export function EditableSketch({ width, height, ...sketch }: SketchProps & { width: Side; height: Side }) {
+  const side = (label: string, props: Side) => (
+    <InlineEdit label={`Change ${label}, ${props.value} mm`} shown={props.value}>
+      <NumberField label={`Sketch ${label} (mm)`} hideLabel autoFocus {...props} />
+    </InlineEdit>
+  );
+  return (
+    <div className="editable-sketch">
+      <ProductSketch {...sketch} size="large" />
+      <div className="editable-sketch__height">{side('height', height)}</div>
+      <div className="editable-sketch__width">{side('width', width)}</div>
+    </div>
   );
 }

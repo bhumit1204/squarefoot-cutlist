@@ -1,5 +1,6 @@
 import { hardwareAmount } from './costing/rates';
 import { cutSize } from './cutSize';
+import { defaultMaterials } from './jobMaterials';
 import { matchThickness, orderToCut } from './sizeAdjust';
 import { buildHardware, buildPanels } from './products/build';
 import type { EdgeBandType, HardwareKind, NewRecord, Order, Panel, Product, Settings } from './types';
@@ -113,9 +114,11 @@ export function applySettings(order: Order, settings: Settings, newRecord: NewRe
   };
 }
 
-export function emptyOrder(number: string, settings: Settings, newRecord: NewRecord): Order {
+export function emptyOrder(
+  number: string, settings: Settings, newRecord: NewRecord, materials = defaultMaterials(settings),
+): Order {
   return {
-    ...newRecord(), number, customerId: null, products: [], panels: [], sizeAdjustments: [],
+    ...newRecord(), number, customerId: null, materials, products: [], panels: [], sizeAdjustments: [],
     extraHardware: [],
     settingsSnapshot: settings,
   };

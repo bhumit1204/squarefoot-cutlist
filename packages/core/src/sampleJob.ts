@@ -1,4 +1,5 @@
 import { createProduct } from './createProduct';
+import { defaultMaterials } from './jobMaterials';
 import { emptyOrder, putProduct } from './order';
 import { SAMPLE_IDS, sampleSettings } from './sampleSettings';
 import type { Customer, NewRecord, Order, Product } from './types';
@@ -21,14 +22,14 @@ export const sampleCustomers: Customer[] = [
 
 function buildSampleOrder(): Order {
   let order: Order = {
-    ...emptyOrder('JOB-001', sampleSettings, record),
+    ...emptyOrder('JOB-001', sampleSettings, record, {
+      ...defaultMaterials(sampleSettings), shutterMaterialId: SAMPLE_IDS.laminatePly18,
+    }),
     customerId: sampleCustomers[0]!.id,
   };
   const add = (type: Product['type'], sqftRate: number) => {
-    const product = createProduct(type, order.products, sampleSettings, record);
-    order = putProduct(
-      order, { ...product, shutterMaterialId: SAMPLE_IDS.laminatePly18, sqftRate }, record,
-    );
+    const product = createProduct(type, order.products, sampleSettings, record, { materials: order.materials });
+    order = putProduct(order, { ...product, sqftRate }, record);
   };
   add('wardrobe', 1_400_00);
   add('kitchenBase', 1_600_00);

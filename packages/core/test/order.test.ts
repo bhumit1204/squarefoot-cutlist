@@ -15,7 +15,7 @@ const manual: Panel = {
 
 describe('sample job', () => {
   it('is the hand-checked job: one of each product', () => {
-    expect(sampleOrder.products.map((p) => p.name)).toEqual(['Wardrobe', 'Kitchen base', 'TV unit']);
+    expect(sampleOrder.products.map((p) => p.name)).toEqual(['Wardrobe 1', 'Kitchen base 1', 'TV unit 1']);
     expect(orderProblems(sampleOrder)).toEqual([]);
     // The same price as in costing.test.ts
     expect(calculateCost(sampleOrder, optimize(sampleOrder.panels, sampleSettings)).price).toBe(41_031_94);
@@ -33,7 +33,7 @@ describe('new products', () => {
   it('pick a thick board, a thin back and matching edge bands', () => {
     const p = createProduct('wardrobe', [], sampleSettings, newRecord);
     expect(p).toMatchObject({
-      name: 'Wardrobe', carcassMaterialId: SAMPLE_IDS.ply18, backMaterialId: SAMPLE_IDS.backPly6,
+      name: 'Wardrobe 1', carcassMaterialId: SAMPLE_IDS.ply18, backMaterialId: SAMPLE_IDS.backPly6,
       carcassEdgeBandId: SAMPLE_IDS.band08, shutterEdgeBandId: SAMPLE_IDS.band2,
     });
     for (const type of ['wardrobe', 'kitchenBase', 'tvUnit'] as const) {

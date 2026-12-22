@@ -1,0 +1,48 @@
+.stepper {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+
+.stepper__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.stepper__controls {
+  display: grid;
+  grid-template-columns: var(--control-height) 56px var(--control-height);
+  align-items: start;
+  gap: var(--space-1);
+}
+
+.stepper__button {
+  height: var(--control-height);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+.stepper__button:hover:enabled {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.stepper__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.stepper__value {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+}
+
+.stepper .field__control {
+  text-align: center;
+}

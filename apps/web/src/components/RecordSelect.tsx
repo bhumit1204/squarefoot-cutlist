@@ -21,7 +21,7 @@ export function RecordSelect({ value, records, noneLabel, ...rest }: Props) {
   return (
     <SelectField
       {...rest} value={value} options={options}
-      error={missing ? 'The one used before is no longer in Settings.' : undefined}
+      error={missing ? 'The one used before is no longer in Setup.' : undefined}
     />
   );
 }

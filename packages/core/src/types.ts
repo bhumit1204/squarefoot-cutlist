@@ -92,6 +92,13 @@ export interface CuttingRules {
   hingesAboveLastStep: number;
 }
 
+/** Common sizes, offered as one-tap choices. Any other size can still be typed. */
+export interface SizePresets {
+  widths: Mm[];
+  heights: Mm[];
+  depths: Mm[];
+}
+
 export interface Settings extends BaseRecord {
   materials: SheetMaterial[];
   edgeBands: EdgeBandType[];
@@ -100,6 +107,7 @@ export interface Settings extends BaseRecord {
   labour: { mode: 'perSqft' | 'perUnit'; rate: Paise };
   margin: BasisPoints;
   gst: BasisPoints;
+  sizePresets: Record<Product['type'], SizePresets>;
   company: { name: string; address: string; gstin: string; stateCode: string };
 }
 
@@ -109,7 +117,7 @@ export interface Customer extends BaseRecord {
   name: string;
   phone: string;
   address: string;
-  /** GST state code. Decides CGST + SGST or IGST. */
+  /** GST state code. Decides CGST + SGST or IGST. '' until it is known. */
   stateCode: string;
 }
 
@@ -132,18 +140,24 @@ export interface PanelEdit {
   removed?: boolean;
 }
 
-export interface ProductBase extends BaseRecord {
+/** Which materials to use. Chosen once for the job, and copied to its products. */
+export interface MaterialSet {
+  carcassMaterialId: string;
+  backMaterialId: string;
+  shutterMaterialId: string;
+  carcassEdgeBandId: string;
+  shutterEdgeBandId: string;
+}
+
+export interface ProductBase extends BaseRecord, MaterialSet {
   name: string;
   width: Mm;
   height: Mm;
   /** Overall depth, shutters included. */
   depth: Mm;
   quantity: number;
-  carcassMaterialId: string;
-  backMaterialId: string;
-  shutterMaterialId: string;
-  carcassEdgeBandId: string;
-  shutterEdgeBandId: string;
+  /** If true, a change to the job's materials leaves this product alone. */
+  ownMaterials?: boolean;
   hingeId: string;
   handleId: string;
   /**
@@ -219,6 +233,8 @@ export interface Order extends BaseRecord {
   number: string;
   /** null until a customer is chosen. */
   customerId: string | null;
+  /** For new products, and all products without `ownMaterials`. */
+  materials: MaterialSet;
   products: Product[];
   /** Before `sizeAdjustments`. Use `orderToCut` for the sizes to make. */
   panels: Panel[];

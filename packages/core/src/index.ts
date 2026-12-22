@@ -6,7 +6,10 @@ export { splitGst } from './costing/gst';
 export { quotationAmounts } from './costing/quotation';
 export { formatDecimal, parseDecimal } from './decimal';
 export { GST_STATES } from './gstStates';
-export { createProduct } from './createProduct';
+export { createProduct, rememberProducts, type ProductDefaults } from './createProduct';
+export { saveProduct, setJobMaterials, setOwnMaterials, updateJobSettings } from './changeJob';
+export { availableMaterials, defaultMaterials, pickMaterials, sameMaterials } from './jobMaterials';
+export { hasSplitBack } from './splitBack';
 export {
   applySettings, emptyOrder, nextOrderNumber, orderProblems, panelProblem, productProblem, putProduct, removeProduct,
 } from './order';

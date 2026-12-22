@@ -1,6 +1,7 @@
-import { applySettings } from '@squarefoot/core';
+import { updateJobSettings } from '@squarefoot/core';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
+import { sameSetup } from '../state/sameSetup';
 import { useSettings } from '../state/SettingsContext';
 import { Button } from './Button';
 import { Notice } from './Notice';
@@ -9,18 +10,18 @@ import { Notice } from './Notice';
 export function SettingsChangedNotice() {
   const { settings } = useSettings();
   const { order, updateOrder } = useJob();
-  if (order.settingsSnapshot.updatedAt === settings.updatedAt) return null;
+  if (sameSetup(order.settingsSnapshot, settings)) return null;
 
   return (
     <Notice
       tone="warning"
       action={
-        <Button onClick={() => updateOrder(applySettings(order, settings, newRecord))}>
+        <Button onClick={() => updateOrder(updateJobSettings(order, settings, newRecord))}>
           Update this job
         </Button>
       }
     >
-      Settings have changed. This job still uses the materials, rates and rules it was made with.
+      Setup has changed. This job still uses the materials, rates and rules it was made with.
     </Notice>
   );
 }

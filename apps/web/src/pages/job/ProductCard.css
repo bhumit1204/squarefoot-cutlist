@@ -1,29 +1,72 @@
+.product-card {
+  border-radius: var(--radius-card);
+}
+
+/* Only focused by code, to bring a new product into view */
+.product-card:focus {
+  outline: none;
+}
+
 .product-card__layout {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
-.product-card__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: var(--space-3);
-}
-
-/* The name needs more room than the sizes */
-.product-card__fields > :first-child {
-  grid-column: span 2;
-}
-
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .product-card__layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+.product-card__choices {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.product-card__price {
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  transition: opacity var(--transition);
+}
+
+.product-card__price--old {
+  opacity: 0.45;
+}
+
+.product-card__price-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+}
+
+.product-card__depth {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.product-card__depth:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.product-card__steppers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+}
+
 .product-card__more {
-  margin-top: var(--space-4);
+  width: 100%;
 }
 
 .product-card__more-title {
@@ -33,10 +76,6 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-}
-
-.product-card__more[open] .product-card__more-title {
-  margin-bottom: var(--space-3);
 }
 
 .product-card__notice {

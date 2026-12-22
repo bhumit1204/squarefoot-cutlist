@@ -1,4 +1,5 @@
 import type { OptimizeResult, Order } from '@squarefoot/core';
+import { LinkButton } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
@@ -9,9 +10,11 @@ import { StatCard } from '../components/StatCard';
 import { Toggle } from '../components/Toggle';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { rupees } from '../format';
+import { pageLink } from '../routes';
 import { useJob } from '../state/JobContext';
 import { priceJob } from '../state/priceJob';
 import { useSheetLayout } from '../state/SheetLayoutContext';
+import { BillDetails } from './quotation/BillDetails';
 import { BillDocument } from './quotation/BillDocument';
 import { CostCard } from './quotation/CostCard';
 import './QuotationPage.css';
@@ -70,7 +73,8 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
           options={[{ value: 'cost', label: 'Cost + margin' }, { value: 'sqft', label: 'Per sq.ft.' }]}
         />
       </div>
-      {!customer && <Notice tone="warning">Choose a customer on the Job screen. Their state decides the GST.</Notice>}
+      {!customer && <Notice tone="warning" action={<LinkButton href={pageLink('job')}>Go to Job</LinkButton>}>Choose a customer on the Job screen first.</Notice>}
+      {customer && documentKind === 'bill' && <BillDetails key={customer.id} customer={customer} />}
       {noRate.length > 0 && (
         <Notice tone="warning">
           Per sq.ft. pricing needs a rate for {noRate.map((p) => p.name).join(', ')}. Enter it on the Job screen, under More options.
@@ -87,7 +91,7 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
         </div>
       )}
       <CostCard cost={cost} order={order} pricing={pricing} />
-      {amounts && customer && <BillDocument kind={documentKind} amounts={amounts} order={order} customer={customer} />}
+      {amounts && customer && (documentKind === 'quotation' || customer.stateCode) && <BillDocument kind={documentKind} amounts={amounts} order={order} customer={customer} />}
     </>
   );
 }

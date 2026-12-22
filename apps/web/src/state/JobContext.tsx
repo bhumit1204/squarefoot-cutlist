@@ -1,4 +1,4 @@
-import type { Order } from '@squarefoot/core';
+import { rememberProducts, type Order } from '@squarefoot/core';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadJob, saveJob, type JobData } from './storage';
 
@@ -8,7 +8,16 @@ interface JobStore extends JobData {
   update: (changes: Partial<JobData>) => void;
   /** Changes part of the job and marks it as updated. */
   updateOrder: (changes: Partial<Order>) => void;
+  /** Opens another job, and keeps this one under `recent`. */
+  openOrder: (order: Order) => void;
 }
+
+/** Enough for months of work, and well within what a browser can store. */
+const RECENT_JOBS = 50;
+
+/** Without any, a job isn't worth keeping. */
+export const hasContent = (order: Order) =>
+  order.products.length > 0 || order.panels.length > 0 || order.extraHardware.length > 0;
 
 const JobContext = createContext<JobStore | null>(null);
 
@@ -25,6 +34,15 @@ export function JobProvider({ children }: { children: ReactNode }) {
       update: (changes) => setJob((j) => ({ ...j, ...changes })),
       updateOrder: (changes) =>
         setJob((j) => ({ ...j, order: { ...j.order, ...changes, updatedAt: new Date().toISOString() } })),
+      openOrder: (order) =>
+        setJob((j) => ({
+          ...j,
+          order,
+          recent: [...(hasContent(j.order) ? [j.order] : []), ...j.recent]
+            .filter((o) => o.id !== order.id)
+            .slice(0, RECENT_JOBS),
+          remembered: rememberProducts(j.remembered, j.order.products),
+        })),
     }),
     [job, saved],
   );
