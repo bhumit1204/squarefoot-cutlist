@@ -13,6 +13,11 @@
   flex: 1 1 260px;
 }
 
+.notice--success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
 .notice--warning {
   background: var(--color-warning-soft);
   color: var(--color-warning);

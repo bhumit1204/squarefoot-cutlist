@@ -5,8 +5,9 @@ import { QuotationPage } from './pages/QuotationPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SheetLayoutPage } from './pages/SheetLayoutPage';
 import { StyleGuidePage } from './pages/StyleGuidePage';
+import { SmartCheckPage } from './smart/SmartCheckPage';
 
-export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'settings' | 'style-guide';
+export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'smart' | 'settings' | 'style-guide';
 
 interface Page {
   id: PageId;
@@ -23,6 +24,7 @@ export const NAV_PAGES: Page[] = [
   { id: 'cut-list', title: 'Cut list', component: CutListPage },
   { id: 'sheets', title: 'Sheet layout', component: SheetLayoutPage },
   { id: 'quotation', title: 'Quotation', component: QuotationPage },
+  { id: 'smart', title: 'Smart check', component: SmartCheckPage },
 ];
 if (import.meta.env.DEV) {
   NAV_PAGES.push({ id: 'style-guide', title: 'Style guide', component: StyleGuidePage });

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import './Notice.css';
 
 interface Props {
-  tone: 'warning' | 'error';
+  tone: 'success' | 'warning' | 'error';
   /** A button that puts it right. */
   action?: ReactNode;
   children: ReactNode;

@@ -20,3 +20,9 @@ export { cutSize } from './cutSize';
 export { optimize, sheetUsage } from './optimizer/optimize';
 export { buildHardware, buildPanels, hingesForDoor } from './products/build';
 export { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';
+export {
+  applyChange, ideaFinder, planSearches, rankIdeas,
+  type AddIdea, type Change, type Idea, type Ideas, type Search, type SearchResult,
+} from './smart/ideas';
+export { BUILD_LIMITS, checkBuild, type BuildProblem } from './smart/buildCheck';
+export { changeFitsRoom, checkSite, type Site, type SiteProblem } from './smart/siteCheck';

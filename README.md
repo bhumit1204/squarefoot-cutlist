@@ -89,6 +89,20 @@ The Enter key goes to the next field, and number fields select their value, read
 - The bill's number is the job number and its date is today's. It has no HSN codes, terms or bank details yet.
 - `format.ts` has the rupee format and the total in words, with tests in `apps/web/test`.
 
+## Smart check (on the `smart-check` branch)
+
+A trial screen for the owner, in the sidebar. It shows costs, so don't show it to customers.
+
+- **Save a sheet:** tries sizes up to 100 mm smaller (30 mm in depth, so that hangers still fit), one side at a time, and offers the smallest change that needs fewer sheets. For example, a 1230 wide wardrobe at 1220.
+- **Offer one more product:** compares the cost of a product made with this job with the cost of making it on its own.
+- **Larger for the same sheets:** sizes up to 200 mm larger that need no more sheets.
+- **Will it last?** appears only if a door or shelf may sag: hinged doors over 650 mm wide (750 mm if no more than 900 high) and shelves over 900 mm. These are rules of thumb, in `BUILD_LIMITS`. Ideas never go over them.
+- **Will it go in?** checks the ceiling and the lift. A cabinet that is put together on the floor needs the diagonal of its side, plus 10 mm, to be tilted up. Parts may lean in the lift, with 50 mm kept free. It doesn't check the lift door, stairs or turning a corner.
+
+Every figure comes from a real layout and the normal costing, so applying an idea gives exactly the cost shown. Ideas can't be added together, as each one changes the others. Only the first 12 products of a job are tried in other sizes. Kitchen base heights and depths are left alone, as they follow the worktop.
+
+**To drop it,** don't merge the branch. Jobs are saved in the same way as on `main`, so they open there as usual. The site measurements have their own `localStorage` key, `squarefoot.smart.v1`. The code is in `packages/core/src/smart` and `apps/web/src/smart`. Outside those folders it adds only the page in `routes.ts`, the exports in `packages/core/src/index.ts` and a green style for notices.
+
 ## Printing
 
 **Print or save PDF** opens the browser's print window. The app is laid out for A4 upright. Page numbers appear in Chrome and Edge 131 or newer. Turn off the browser's own headers and footers in that window for a cleaner page.
