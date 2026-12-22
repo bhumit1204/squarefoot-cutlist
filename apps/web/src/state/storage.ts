@@ -1,5 +1,5 @@
 import {
-  sampleCustomers, sampleOrder, sampleSettings, type Customer, type Order, type PricingMode, type Settings,
+  SAMPLE_NOTE, sampleCustomers, sampleOrder, sampleSettings, type Customer, type Order, type PricingMode, type Settings,
 } from '@squarefoot/core';
 
 /** Raise the number if saved data can no longer be read by the app. */
@@ -36,11 +36,15 @@ function write(key: string, value: unknown): boolean {
 /** The samples fill in any setting that was added to the app after the data was saved. */
 function fillSettings(saved: Partial<Settings> | null | undefined): Settings {
   if (!saved || !Array.isArray(saved.materials)) return sampleSettings;
+  const company = { ...sampleSettings.company, ...saved.company };
+  // Earlier versions had this note in place of a demo address and GSTIN.
+  if (company.address === SAMPLE_NOTE) company.address = sampleSettings.company.address;
+  if (company.gstin === SAMPLE_NOTE) company.gstin = sampleSettings.company.gstin;
   return {
     ...sampleSettings,
     ...saved,
     rules: { ...sampleSettings.rules, ...saved.rules },
-    company: { ...sampleSettings.company, ...saved.company },
+    company,
   };
 }
 

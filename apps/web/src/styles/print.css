@@ -1,4 +1,10 @@
-/* Shared print rules. Add .no-print to anything that shouldn't be on paper. */
+/* Shared print rules. Add .no-print to anything that shouldn't be on paper, .print-only to the opposite. */
+@media screen {
+  .print-only {
+    display: none;
+  }
+}
+
 @page {
   size: A4;
   margin: 14mm;

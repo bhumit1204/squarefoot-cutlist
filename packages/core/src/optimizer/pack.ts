@@ -70,11 +70,15 @@ function splitSpace(
 
 /**
  * Places the pieces in the given order, each in the best-rated free space on any open
- * sheet. Opens a new sheet when none has room. Each piece must fit on an empty sheet.
+ * sheet. Opens a new sheet when none has room, up to maxSheets. Pieces that then have no
+ * room are left over. Each piece must fit on an empty sheet.
  */
-export function pack(pieces: Piece[], usable: SheetRect, kerf: Mm, strategy: Strategy): PackedSheet[] {
+export function pack(
+  pieces: Piece[], usable: SheetRect, kerf: Mm, strategy: Strategy, maxSheets = Infinity,
+): { sheets: PackedSheet[]; leftOver: Piece[] } {
   const rate = FIT_RULES[strategy.fit];
   const sheets: PackedSheet[] = [];
+  const leftOver: Piece[] = [];
 
   const place = (piece: Piece): boolean => {
     let best: { sheet: PackedSheet; index: number; orientation: Orientation } | undefined;
@@ -105,8 +109,12 @@ export function pack(pieces: Piece[], usable: SheetRect, kerf: Mm, strategy: Str
 
   for (const piece of pieces) {
     if (place(piece)) continue;
+    if (sheets.length >= maxSheets) {
+      leftOver.push(piece);
+      continue;
+    }
     sheets.push({ placed: [], free: [usable] });
     if (!place(piece)) throw new Error(`Piece is larger than the sheet: ${piece.panelId}`);
   }
-  return sheets;
+  return { sheets, leftOver };
 }

@@ -62,6 +62,7 @@ Each product has a front view sketch that follows its sizes. Dashed lines are sh
 
 - The optimizer runs in a Web Worker (`workers/optimizer.worker.ts`), so the screen stays usable. `SheetLayoutProvider` runs it once for all screens, and starts again if the job changes.
 - Panels are drawn to scale with their cut sizes. Each product has its own colour, hatched boxes are usable offcuts and grey is waste. Hand-added panels, and products after the eighth, share one grey.
+- One material is shown at a time, on tabs. Printing prints what is shown, so choose **Show all** to print every material.
 - Panels that don't fit on a sheet are listed at the top. Nothing is laid out while the job has problems.
 
 ## Quotation screen
@@ -105,7 +106,7 @@ Plain CSS, all under `apps/web/src`.
 
 ## Sheet optimizer
 
-`optimize(panels, settings)` lays the cut sizes out on sheets, one material at a time. Every layout can be cut with straight edge-to-edge cuts, as on a panel saw. It tries a fixed set of packing rules, then seeded shuffles, and keeps the layout with the fewest sheets, then the largest single offcut. It is a heuristic, so it doesn't prove that no better layout exists. The same input always gives the same result.
+`optimize(panels, settings)` lays the cut sizes out on sheets, one material at a time. Every layout can be cut with straight edge-to-edge cuts, as on a panel saw. It tries a fixed set of packing rules, then up to 2,000 seeded shuffles, and keeps the layout with the fewest sheets, then the largest single offcut. If the panel area alone doesn't rule out fewer sheets, it then takes the emptiest sheet away and works its panels into the others, up to 6,000 tries. Large jobs get fewer tries. It is a heuristic, so it doesn't prove that no better layout exists. The same input always gives the same result.
 
 Wastage is everything on the sheet that isn't a panel, so it includes the usable offcuts, which are also reported on their own.
 
@@ -150,4 +151,4 @@ Change these on the Settings screen. The starting values are in `packages/core/s
 | Carcass | Plinth 75, kitchen rail 100 mm |
 | Hinges per door | 2 up to 900 mm, 3 up to 1600, 4 up to 2100, 5 above |
 | Business | Labour ₹150 per sq.ft., margin 20% on cost, GST 18% |
-| Company | Address, GSTIN, state (Maharashtra, 27) |
+| Company | Demo address in Pune, demo GSTIN, state (Maharashtra, 27) |

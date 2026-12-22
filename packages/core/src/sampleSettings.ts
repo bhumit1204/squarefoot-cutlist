@@ -73,8 +73,9 @@ export const sampleSettings: Settings = {
   gst: 1800,
   company: {
     name: 'SquareFoot Innovations',
-    address: SAMPLE_NOTE,
-    gstin: SAMPLE_NOTE,
+    // Marked as demo values because they are printed on every document.
+    address: 'Demo address, Pune, Maharashtra',
+    gstin: 'Demo (not registered)',
     stateCode: '27', // Maharashtra
   },
 };

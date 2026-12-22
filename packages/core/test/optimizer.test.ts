@@ -160,6 +160,33 @@ describe('whole jobs', () => {
     );
   });
 
+  it('leaves one shelf on the last sheet of the sample job, whose grain rules out 4 sheets', () => {
+    // An exact solver showed that 4 sheets of 18 mm ply can't hold these panels.
+    const ply = job.filter((p) => p.materialId === SAMPLE_IDS.ply18);
+    const { sheets } = optimize(ply, sampleSettings);
+    expect(sheets).toHaveLength(5);
+    expect(sheets[4]!.placements).toHaveLength(1);
+
+    // They do fit when the shelves may lie across the grain.
+    const turned = ply.map((p): Panel => (/shelf/i.test(p.name) ? { ...p, grain: 'none' } : p));
+    const result = optimize(turned, sampleSettings);
+    expectValid(turned, sampleSettings, result);
+    expect(result.sheets).toHaveLength(4);
+  });
+
+  it('empties the last sheet into the others where the first attempts need one more', () => {
+    const jobs: { sizes: [number, number, number][]; sheets: number }[] = [
+      { sizes: [[400, 800, 1], [900, 700, 1], [1800, 300, 2], [1000, 500, 4]], sheets: 2 },
+      { sizes: [[600, 800, 4], [900, 600, 4], [1500, 500, 2], [1300, 1000, 2]], sheets: 4 },
+    ];
+    for (const { sizes, sheets } of jobs) {
+      const panels = sizes.map(([length, width, quantity]) => panel(length, width, quantity));
+      const result = optimize(panels, sampleSettings);
+      expectValid(panels, sampleSettings, result);
+      expect(result.sheets).toHaveLength(sheets);
+    }
+  });
+
   it('adds up the use of all materials', () => {
     const result = optimize(job, sampleSettings);
     const all = sheetUsage(result.sheets, sampleSettings.materials);
