@@ -1,0 +1,204 @@
+/** Whole millimetres. */
+export type Mm = number;
+/** Whole paise (100 paise = 1 rupee). */
+export type Paise = number;
+/** Whole microns (1000 = 1 mm). Only for edge band thickness, because 0.8 mm isn't a whole mm. */
+export type Micron = number;
+/** Hundredths of a percent, whole number: 18% = 1800. */
+export type BasisPoints = number;
+
+/** Every stored record has these, so records can be synced between devices later. */
+export interface BaseRecord {
+  id: string;
+  /** ISO 8601 */
+  createdAt: string;
+  /** ISO 8601 */
+  updatedAt: string;
+}
+
+/**
+ * Makes the id and timestamps for a new record. The app passes this in, because
+ * browsers, Electron and React Native don't generate UUIDs in the same way.
+ */
+export type NewRecord = () => BaseRecord;
+
+// ---------- Settings ----------
+
+export interface SheetMaterial extends BaseRecord {
+  name: string;
+  colour: string;
+  thickness: Mm;
+  /** The grain, if any, runs along the sheet length. */
+  sheetLength: Mm;
+  sheetWidth: Mm;
+  hasGrain: boolean;
+  pricePerSheet: Paise;
+}
+
+export interface EdgeBandType extends BaseRecord {
+  name: string;
+  thickness: Micron;
+  pricePerMetre: Paise;
+}
+
+export type HardwareKind = 'hinge' | 'handle' | 'channel' | 'rod' | 'other';
+
+export interface HardwareItem extends BaseRecord {
+  name: string;
+  kind: HardwareKind;
+  /** Hanging rods are priced per metre, most other items per piece. */
+  pricedPer: 'piece' | 'metre';
+  price: Paise;
+}
+
+export type BackMethod = 'groove' | 'overlay' | 'inset';
+
+export interface HingeStep {
+  /** The step applies to doors up to and including this height. */
+  upTo: Mm;
+  count: number;
+}
+
+export interface CuttingRules {
+  /** Saw blade width, lost at every cut. */
+  kerf: Mm;
+  /** Trimmed from each side of a new sheet before cutting. */
+  edgeTrim: Mm;
+  /** Gap around and between doors. */
+  doorGap: Mm;
+  backMethod: BackMethod;
+  grooveDepth: Mm;
+  /** Distance from the rear of the carcass to the groove. */
+  grooveSetback: Mm;
+  /** Total taken off each back panel dimension so that it slides in. */
+  backClearance: Mm;
+  /** Total taken off the shelf's side-to-side width so that it fits between panels. */
+  shelfClearance: Mm;
+  /** How far the shelf front sits behind the carcass front. */
+  shelfSetback: Mm;
+  /** Wardrobe plinth. */
+  plinthHeight: Mm;
+  /** Top rails of the kitchen base cabinet. */
+  railWidth: Mm;
+  /** If true, the cut size is the finished size less the edge band thickness. */
+  deductEdgeBand: boolean;
+  /** Smaller leftovers count as waste. */
+  minOffcutLength: Mm;
+  minOffcutWidth: Mm;
+  /** In order of height. Taller doors than the last step use `hingesAboveLastStep`. */
+  hingeSteps: HingeStep[];
+  hingesAboveLastStep: number;
+}
+
+export interface Settings extends BaseRecord {
+  materials: SheetMaterial[];
+  edgeBands: EdgeBandType[];
+  hardware: HardwareItem[];
+  rules: CuttingRules;
+  labour: { mode: 'perSqft' | 'perUnit'; rate: Paise };
+  margin: BasisPoints;
+  gst: BasisPoints;
+  company: { name: string; address: string; gstin: string; stateCode: string };
+}
+
+// ---------- Customers and products ----------
+
+export interface Customer extends BaseRecord {
+  name: string;
+  phone: string;
+  address: string;
+  /** GST state code. Decides CGST + SGST or IGST. */
+  stateCode: string;
+}
+
+/**
+ * Which panel dimension the grain runs along. A panel's `length` and `width` are
+ * fixed by the product, so a horizontal grain on a door is 'width'.
+ */
+export type GrainDirection = 'length' | 'width' | 'none';
+
+export interface ProductBase extends BaseRecord {
+  name: string;
+  width: Mm;
+  height: Mm;
+  /** Overall depth, shutters included. */
+  depth: Mm;
+  quantity: number;
+  carcassMaterialId: string;
+  backMaterialId: string;
+  shutterMaterialId: string;
+  carcassEdgeBandId: string;
+  shutterEdgeBandId: string;
+  hingeId: string;
+  handleId: string;
+  /**
+   * The user's grain choices, by panel `partKey`. They are kept here, not only on the
+   * panel, so they survive when the panels are rebuilt after a size change.
+   */
+  grainOverrides?: Record<string, GrainDirection>;
+  /** For sq.ft. pricing. */
+  sqftRate?: Paise;
+}
+
+export interface Wardrobe extends ProductBase {
+  type: 'wardrobe';
+  options: { shelves: number; rodId: string };
+}
+
+export interface KitchenBase extends ProductBase {
+  type: 'kitchenBase';
+  options: { doors: 1 | 2; shelves: number };
+}
+
+export interface TvUnit extends ProductBase {
+  type: 'tvUnit';
+  options: { openShelves: number };
+}
+
+export type Product = Wardrobe | KitchenBase | TvUnit;
+
+// ---------- Panels and hardware ----------
+
+/** Edge band ids. l1 and l2 are the edges along the length, w1 and w2 along the width. */
+export interface PanelEdges {
+  l1?: string;
+  l2?: string;
+  w1?: string;
+  w2?: string;
+}
+
+export interface Panel extends BaseRecord {
+  /** null for a panel added by hand. */
+  productId: string | null;
+  /** Names the part within its product, e.g. 'door'. null for a panel added by hand. */
+  partKey: string | null;
+  name: string;
+  /** Finished size. Use `cutSize` for the size to saw. */
+  length: Mm;
+  width: Mm;
+  thickness: Mm;
+  materialId: string;
+  /** For all units of the product. */
+  quantity: number;
+  grain: GrainDirection;
+  edges: PanelEdges;
+  source: 'template' | 'edited' | 'manual';
+}
+
+export interface HardwareUse {
+  hardwareId: string;
+  /** Pieces, for all units of the product. */
+  quantity: number;
+  /** Length of each piece, for hardware priced per metre. */
+  length?: Mm;
+}
+
+export interface Order extends BaseRecord {
+  number: string;
+  customerId: string;
+  products: Product[];
+  panels: Panel[];
+  extraHardware: HardwareUse[];
+  /** Copied when the order is made, so later rate changes don't alter old quotes. */
+  settingsSnapshot: Settings;
+}
