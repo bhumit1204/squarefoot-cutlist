@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. The Settings, Job, Cut list and Sheet layout screens work. Quotation is still empty. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
+Phase 1 is a web demo, `apps/web`. All its screens work, and the cut list, sheet layouts and quotation or bill print on A4. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -22,13 +22,14 @@ pnpm build      # client build in apps/web/dist
 - [x] b. Sheet optimizer
 - [x] c. Costing and GST
 - [x] d. Design tokens and app layout
-- [ ] e. Web screens and printing
+- [x] e. Web screens and printing
   - [x] Settings
   - [x] Job
   - [x] Cut list
   - [x] Sheet layout
-  - [ ] Quotation
-  - [ ] Printing
+  - [x] Quotation
+  - [x] Printing
+- [ ] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
 
 ## Settings screen
 
@@ -51,8 +52,20 @@ A job keeps its own copy of the settings, so changing a price doesn't alter a qu
 ## Sheet layout screen
 
 - The optimizer runs in a Web Worker (`workers/optimizer.worker.ts`), so the screen stays usable. `useSheetLayout` starts it, stops it if the job changes, and keeps the last result for the other screens.
-- Panels are drawn to scale with their cut sizes. Dashed boxes are usable offcuts and grey is waste.
+- Panels are drawn to scale with their cut sizes. Each product has its own colour, hatched boxes are usable offcuts and grey is waste. Hand-added panels, and products after the eighth, share one grey.
 - Panels that don't fit on a sheet are listed at the top. Nothing is laid out while the job has problems.
+
+## Quotation screen
+
+- The cost breakdown is for the business and is never printed. Only the quotation or bill is.
+- The choice of quotation or bill, and of cost or sq.ft. pricing, is saved in the browser with the job.
+- There is no price while a panel doesn't fit on a sheet, as its board would be missing from the cost. Items priced at ₹0 give a warning.
+- The bill's number is the job number and its date is today's. It has no HSN codes, terms or bank details yet.
+- `format.ts` has the rupee format and the total in words, with tests in `apps/web/test`.
+
+## Printing
+
+**Print or save PDF** opens the browser's print window. The app is laid out for A4 upright. Page numbers appear in Chrome and Edge 131 or newer. Turn off the browser's own headers and footers in that window for a cleaner page.
 
 ## Styling
 

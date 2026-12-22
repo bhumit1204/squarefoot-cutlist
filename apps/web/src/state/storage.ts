@@ -1,5 +1,5 @@
 import {
-  sampleCustomers, sampleOrder, sampleSettings, type Customer, type Order, type Settings,
+  sampleCustomers, sampleOrder, sampleSettings, type Customer, type Order, type PricingMode, type Settings,
 } from '@squarefoot/core';
 
 /** Raise the number if saved data can no longer be read by the app. */
@@ -9,7 +9,10 @@ const JOB_KEY = 'squarefoot.job.v1';
 export interface JobData {
   customers: Customer[];
   order: Order;
+  pricing: PricingMode;
+  documentKind: DocumentKind;
 }
+export type DocumentKind = 'quotation' | 'bill';
 
 /** null if nothing is saved, or what is saved can't be read. */
 function read<T>(key: string): Partial<T> | null {
@@ -53,10 +56,13 @@ export function loadJob(): JobData {
     !saved || !order || !Array.isArray(saved.customers) || !Array.isArray(order.products) ||
     !Array.isArray(order.panels) || !Array.isArray(order.extraHardware)
   ) {
-    return { customers: sampleCustomers, order: sampleOrder };
+    return { customers: sampleCustomers, order: sampleOrder, pricing: 'cost', documentKind: 'quotation' };
   }
   return {
     customers: saved.customers,
+    // Not in jobs saved before the quotation screen existed.
+    pricing: saved.pricing ?? 'cost',
+    documentKind: saved.documentKind ?? 'quotation',
     order: {
       ...order,
       // Not in jobs saved before the cut list screen existed.

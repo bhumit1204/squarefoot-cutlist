@@ -6,6 +6,16 @@
   box-shadow: var(--shadow-card);
 }
 
+@media print {
+  .stat-card {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .stat-card .stat-card__value {
+    font-size: var(--font-size-lg);
+  }
+}
+
 .stat-card__label,
 .stat-card__note {
   color: var(--color-text-muted);

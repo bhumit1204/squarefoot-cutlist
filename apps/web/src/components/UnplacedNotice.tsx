@@ -7,7 +7,7 @@ export function UnplacedNotice({ unplaced, order }: { unplaced: UnplacedPanel[];
   if (unplaced.length === 0) return null;
   return (
     <Notice tone="error">
-      <p>These panels don’t fit on a sheet, so they are missing from the layout:</p>
+      <p>These panels don’t fit on a sheet, so they are missing from the layout and can’t be priced:</p>
       <ul className="problems-notice__list">
         {unplaced.map(({ panelId, quantity, reason }) => {
           const panel = order.panels.find((p) => p.id === panelId)!;

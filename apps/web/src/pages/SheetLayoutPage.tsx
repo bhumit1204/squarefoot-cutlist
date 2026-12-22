@@ -2,14 +2,16 @@ import { sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
 import { EmptyState } from '../components/EmptyState';
 import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
+import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
-import { StatCard } from '../components/StatCard';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { percent } from '../format';
 import { useJob } from '../state/JobContext';
 import { useSheetLayout } from '../state/useSheetLayout';
 import { MaterialSheets } from './sheets/MaterialSheets';
+import { ProductLegend } from './sheets/ProductLegend';
+import './SheetLayoutPage.css';
 
 export function SheetLayoutPage() {
   const { customers, order, saved } = useJob();
@@ -21,6 +23,7 @@ export function SheetLayoutPage() {
       <PageHeader
         title="Sheet layout"
         description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. Drawn with cut sizes in mm.`}
+        actions={layout.status === 'ready' && <PrintButton />}
       />
       <SaveWarning saved={saved} />
       <SettingsChangedNotice />
@@ -47,10 +50,11 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
   return (
     <>
       <UnplacedNotice unplaced={result.unplaced} order={order} />
-      <div className="card-grid">
-        <StatCard label="Sheets used" value={String(all.sheets)} />
-        <StatCard label="Used for panels" value={percent(all.utilisation)} />
-        <StatCard label="Wastage" value={percent(all.wastage)} note={`${percent(all.usableOffcuts)} is usable offcuts`} />
+      <div className="sheet-layout__summary">
+        <p>
+          <strong>{all.sheets} {all.sheets === 1 ? 'sheet' : 'sheets'} in total</strong>, {percent(all.wastage)} wastage.
+        </p>
+        <ProductLegend order={order} />
       </div>
       {result.perMaterial.map((usage) => (
         <MaterialSheets

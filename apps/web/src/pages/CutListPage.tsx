@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
+import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
@@ -44,7 +45,12 @@ export function CutListPage() {
       <PageHeader
         title="Cut list"
         description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. All sizes in mm.`}
-        actions={<Button variant="primary" onClick={addPanel}>Add panel</Button>}
+        actions={
+          <>
+            {panels.length > 0 && <PrintButton />}
+            <Button variant="primary" onClick={addPanel}>Add panel</Button>
+          </>
+        }
       />
       <SaveWarning saved={saved} />
       <SettingsChangedNotice />

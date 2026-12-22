@@ -1,3 +1,7 @@
+.material-sheets__stats {
+  margin-bottom: var(--space-5);
+}
+
 .material-sheets__list {
   display: grid;
   gap: var(--space-5);
@@ -13,6 +17,7 @@
 }
 
 .material-sheets__offcuts {
+  break-inside: avoid;
   max-width: 420px;
   margin-top: var(--space-5);
 }
@@ -22,8 +27,19 @@
 }
 
 @media print {
-  /* A card is longer than a page here. The sheets inside it still stay whole. */
-  .card:has(.material-sheets__list) {
-    break-inside: auto;
+  /* Each material starts on a new page, so its pages can be handed out on their own */
+  .card:has(.material-sheets__list) + .card {
+    break-before: page;
+  }
+
+  .material-sheets__stats,
+  .material-sheets__list {
+    margin-bottom: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  /* Two sheets of 2440 × 1220 fit on a page, below the headings too */
+  .material-sheets__sheet {
+    max-width: 136mm;
   }
 }

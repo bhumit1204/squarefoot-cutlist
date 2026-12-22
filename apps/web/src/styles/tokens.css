@@ -35,6 +35,23 @@
   /* Sheet drawings: waste, between and around the panels */
   --color-sheet-waste: #dfe3e8;
 
+  /*
+   * One colour per product in the drawings, in this order. Neighbours stay apart for
+   * colour-blind readers. Hand-added panels, and products after the eighth, use the last one.
+   */
+  --color-product-1: #257de0;
+  --color-product-2: #f47230;
+  --color-product-3: #00b894;
+  --color-product-4: #f2a600;
+  --color-product-5: #ee7fac;
+  --color-product-6: #008a17;
+  --color-product-7: #6a4ce2;
+  --color-product-8: #ec4647;
+  --color-product-other: #808a98;
+
+  /* Across the quotation and bill */
+  --color-watermark: rgb(179 38 30 / 0.13);
+
   /* Type */
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-xs: 0.75rem; /* 12px */

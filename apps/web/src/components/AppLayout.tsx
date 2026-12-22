@@ -20,7 +20,8 @@ export function AppLayout({ page, children }: { page: PageId; children: ReactNod
     <div className="app-layout">
       <Sidebar current={page} />
       <main className="app-layout__main" ref={main} tabIndex={-1}>
-        <PrintHeader />
+        {/* The quotation and bill have their own header */}
+        {page !== 'quotation' && <PrintHeader />}
         <div className="app-layout__content stack">{children}</div>
       </main>
     </div>

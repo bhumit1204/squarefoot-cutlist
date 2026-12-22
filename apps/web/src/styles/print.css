@@ -2,6 +2,18 @@
 @page {
   size: A4;
   margin: 14mm;
+
+  @bottom-left {
+    content: 'SquareFoot Innovations';
+    color: #5b6573;
+    font: 8pt sans-serif;
+  }
+
+  @bottom-right {
+    content: 'Page ' counter(page) ' of ' counter(pages);
+    color: #5b6573;
+    font: 8pt sans-serif;
+  }
 }
 
 @media print {
@@ -18,10 +30,25 @@
     display: none !important;
   }
 
-  .card,
+  /* Cards can be longer than a page, so on paper they have no frame and may continue */
+  .card {
+    padding: 0;
+    border: 0;
+  }
+
   .stat-card,
+  .card__header,
   tr {
     break-inside: avoid;
+  }
+
+  .card__header {
+    break-after: avoid;
+  }
+
+  .data-table--lined td {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
   }
 
   h1,

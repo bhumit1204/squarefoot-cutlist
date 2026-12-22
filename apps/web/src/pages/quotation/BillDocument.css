@@ -1,0 +1,192 @@
+/* Looks like an A4 page on screen. On paper, the page margins replace the padding. */
+.bill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 14mm;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-dialog);
+  font-size: var(--font-size-sm);
+}
+
+.bill__watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--color-watermark);
+  font-size: 50px;
+  font-weight: var(--font-weight-bold);
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-35deg);
+  white-space: nowrap;
+}
+
+.bill__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 3px solid var(--color-accent);
+}
+
+.bill__title {
+  color: var(--color-accent);
+  font-size: var(--font-size-xl);
+}
+
+.bill__address {
+  /* Keep the line breaks typed in */
+  white-space: pre-line;
+}
+
+.bill__parties {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.bill__label {
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.bill__customer {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.bill__facts,
+.bill__totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: var(--space-1) var(--space-5);
+  font-variant-numeric: tabular-nums;
+}
+
+.bill__facts dt {
+  color: var(--color-text-muted);
+}
+
+.bill__items {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bill__items th {
+  padding: var(--space-2);
+  background: var(--color-accent-soft);
+  border-bottom: 1px solid var(--color-accent);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  print-color-adjust: exact;
+}
+
+.bill__items td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.bill__items .bill__number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bill__item-name {
+  display: block;
+  font-weight: var(--font-weight-bold);
+}
+
+.bill__item-detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.bill__summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-5);
+  break-inside: avoid;
+}
+
+.bill__words {
+  flex: 1 1 220px;
+  font-weight: var(--font-weight-medium);
+}
+
+.bill__totals {
+  flex: 0 1 300px;
+}
+
+.bill__totals dd {
+  text-align: right;
+}
+
+.bill__grand {
+  padding-top: var(--space-2);
+  border-top: 2px solid var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+/* One line across both columns */
+.bill__totals dt.bill__grand {
+  margin-right: calc(-1 * var(--space-5));
+}
+
+.bill__signatures {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-top: auto;
+  padding-top: var(--space-7);
+  break-inside: avoid;
+}
+
+.bill__signatures p {
+  flex: 0 1 200px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-text);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .bill {
+    min-height: 0;
+    padding: var(--space-4);
+  }
+
+  .bill__watermark {
+    font-size: 22px;
+  }
+}
+
+@media print {
+  .bill {
+    max-width: none;
+    /* Pushes the signatures to the foot of a one-page document */
+    min-height: 262mm;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Fixed things are repeated on every page */
+  .bill__watermark {
+    position: fixed;
+  }
+}

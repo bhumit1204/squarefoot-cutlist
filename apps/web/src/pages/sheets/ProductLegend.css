@@ -1,0 +1,70 @@
+.product-colour--1 {
+  --product-colour: var(--color-product-1);
+}
+
+.product-colour--2 {
+  --product-colour: var(--color-product-2);
+}
+
+.product-colour--3 {
+  --product-colour: var(--color-product-3);
+}
+
+.product-colour--4 {
+  --product-colour: var(--color-product-4);
+}
+
+.product-colour--5 {
+  --product-colour: var(--color-product-5);
+}
+
+.product-colour--6 {
+  --product-colour: var(--color-product-6);
+}
+
+.product-colour--7 {
+  --product-colour: var(--color-product-7);
+}
+
+.product-colour--8 {
+  --product-colour: var(--color-product-8);
+}
+
+.product-colour--other {
+  --product-colour: var(--color-product-other);
+}
+
+.product-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.product-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.product-legend__swatch {
+  width: 18px;
+  height: 14px;
+  /* The same tint and outline as the panels */
+  background: color-mix(in srgb, var(--product-colour) 24%, var(--color-surface));
+  border: 2px solid var(--product-colour);
+  border-radius: 3px;
+  print-color-adjust: exact;
+}
+
+.product-legend__swatch--offcut {
+  background: repeating-linear-gradient(
+    45deg, var(--color-surface) 0 3px, var(--color-border-strong) 3px 4px
+  );
+  border: 1px dashed var(--color-text-muted);
+}
+
+.product-legend__swatch--waste {
+  background: var(--color-sheet-waste);
+  border: 1px solid var(--color-border-strong);
+}

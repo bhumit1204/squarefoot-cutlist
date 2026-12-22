@@ -11,6 +11,7 @@
     margin-bottom: var(--space-5);
     padding-bottom: var(--space-3);
     border-bottom: 2px solid var(--color-accent);
+    print-color-adjust: exact;
   }
 
   .print-header__details {
