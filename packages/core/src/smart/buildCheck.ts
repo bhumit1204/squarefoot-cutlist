@@ -1,11 +1,12 @@
 import { productProblem } from '../order';
 import { buildPanels } from '../products/build';
+import { WIDEST_DOOR } from '../wardrobeDoors';
 import type { Mm, NewRecord, Product, Settings } from '../types';
 
 /** Common workshop rules of thumb, not a calculation of strength. To confirm with the client. */
 export const BUILD_LIMITS = {
   /** The widest hinged door, and what applies to low ones, which weigh less. */
-  tallDoorWidth: 650,
+  tallDoorWidth: WIDEST_DOOR,
   lowDoorWidth: 750,
   /** Up to this height a door counts as low. */
   lowDoorHeight: 900,

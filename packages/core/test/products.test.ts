@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, buildHardware, buildPanels, hingesForDoor, sampleSettings, type Product,
+  SAMPLE_IDS, buildHardware, buildPanels, doorsForWidth, hingesForDoor, sampleSettings, withWidth, type Product,
 } from '../src';
 import { kitchen, panelsByKey, recordFactory, table, tvUnit, wardrobe, withRules } from './helpers';
 
@@ -41,6 +41,61 @@ describe('wardrobe 1200 × 2100 × 600, 4 shelves', () => {
 
   it('leaves out the plinth when its height is 0', () => {
     expect(panelsByKey(wardrobe, withRules({ plinthHeight: 0 })).plinth).toBeUndefined();
+  });
+});
+
+describe('wardrobe with 3 doors, 1800 × 2100 × 600', () => {
+  const product = { ...wardrobe, width: 1800, options: { ...wardrobe.options, doors: 3 as const } };
+
+  it('matches the hand-checked panel list, with two hanging bays', () => {
+    // inner width 1764, less 2 partitions 1728, bays 576
+    expect(table(product)).toEqual([
+      ['Side', 2, 2100, 582],
+      ['Top', 1, 1764, 582],
+      ['Bottom', 1, 1764, 582],
+      ['Partition', 2, 1989, 558],
+      ['Loft shelf', 2, 575, 538],
+      ['Shelf', 4, 575, 538],
+      ['Plinth', 1, 1764, 75],
+      ['Back', 1, 2003, 1778],
+      ['Door', 3, 2019, 596], // (1800-12)/3
+    ]);
+  });
+  it('has 2 rods in each unit', () => {
+    expect(buildHardware({ ...product, quantity: 2 }, sampleSettings)).toEqual([
+      { hardwareId: SAMPLE_IDS.hinge, quantity: 24 },
+      { hardwareId: SAMPLE_IDS.handle, quantity: 6 },
+      { hardwareId: SAMPLE_IDS.rod, quantity: 4, length: 576 },
+    ]);
+  });
+  it('gives the shelf bay the extra mm', () => {
+    // 1802 - 36 - 36 = 1730: bays 576, 576 and 578
+    const p = panelsByKey({ ...product, width: 1802 });
+    expect([p.loftShelf!.length, p.shelf!.length]).toEqual([575, 577]);
+  });
+});
+
+describe('wardrobe with 4 doors', () => {
+  it('has the carcass of one with 2, and narrower doors', () => {
+    const wide = { ...wardrobe, width: 2400 };
+    const four = { ...wide, options: { ...wardrobe.options, doors: 4 as const } };
+    expect(table(four).slice(0, -1)).toEqual(table(wide).slice(0, -1));
+    expect(table(four).at(-1)).toEqual(['Door', 4, 2019, 596]); // (2400-15)/4 = 596.25
+    expect(buildHardware(four, sampleSettings)[0]!.quantity).toBe(16);
+  });
+});
+
+describe('doors for a width', () => {
+  it('are no wider than 650', () => {
+    expect([900, 1300, 1301, 1950, 1951, 3000].map(doorsForWidth)).toEqual([2, 2, 3, 3, 4, 4]);
+  });
+  it('follow the width until another number is chosen', () => {
+    const wide = withWidth(wardrobe, 1800);
+    expect(wide.options.doors).toBe(3);
+    expect(withWidth(wide, 1200).options.doors).toBe(2);
+    const chosen = { ...wide, options: { ...wide.options, doors: 4 as const } };
+    expect(withWidth(chosen, 1500).options.doors).toBe(4);
+    expect(withWidth(kitchen, 900)).toEqual({ ...kitchen, width: 900 });
   });
 });
 

@@ -1,4 +1,4 @@
-import { createProduct, type Product } from '@squarefoot/core';
+import { createProduct, withWidth, type Product } from '@squarefoot/core';
 import { Chip } from '../../components/Chip';
 import { useJob } from '../../state/JobContext';
 import { newRecord } from '../../state/records';
@@ -37,7 +37,7 @@ export function ProductGallery({ onAdd }: { onAdd: (product: Product) => void })
             </button>
             <div className="product-gallery__widths" role="group" aria-label={`Add ${name} by width`}>
               {sizePresets[type].widths.map((width) => (
-                <Chip key={width} aria-label={`Add ${name}, ${width} mm wide`} onClick={() => onAdd({ ...make(), width })}>
+                <Chip key={width} aria-label={`Add ${name}, ${width} mm wide`} onClick={() => onAdd(withWidth(make(), width))}>
                   {width}
                 </Chip>
               ))}

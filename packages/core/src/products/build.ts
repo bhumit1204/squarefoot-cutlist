@@ -86,7 +86,7 @@ export function hingesForDoor(height: Mm, rules: CuttingRules): number {
   return step ? step.count : rules.hingesAboveLastStep;
 }
 
-/** Hinges, handles and hanging rod for all units of a product. */
+/** Hinges, handles and hanging rods for all units of a product. */
 export function buildHardware(product: Product, settings: Settings): HardwareUse[] {
   const { doors, rod } = checkedLayout(product, settings);
   const doorCount = doors.count * product.quantity;
@@ -94,6 +94,6 @@ export function buildHardware(product: Product, settings: Settings): HardwareUse
     { hardwareId: product.hingeId, quantity: doorCount * hingesForDoor(doors.height, settings.rules) },
     { hardwareId: product.handleId, quantity: doorCount },
   ];
-  if (rod) uses.push({ hardwareId: rod.hardwareId, quantity: product.quantity, length: rod.length });
+  if (rod) uses.push({ hardwareId: rod.hardwareId, quantity: rod.count * product.quantity, length: rod.length });
   return uses;
 }

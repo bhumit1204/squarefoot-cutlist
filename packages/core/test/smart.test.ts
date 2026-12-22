@@ -81,12 +81,16 @@ describe('build check', () => {
     expect(checkBuild(tvUnit, sampleSettings)).toEqual([]);
     expect(checkBuild({ ...wardrobe, width: 1800, height: 100 }, sampleSettings)).toEqual([]);
   });
-  it('keeps such sizes out of the ideas', () => {
+  it('gives larger sizes the doors they need, and keeps long shelves out of the ideas', () => {
     const changes = planSearches(job(wardrobe), sampleSettings.sizePresets, newRecord)
       .filter((s) => s.goal !== 'save').flatMap((s) => s.changes);
-    // 1300 gives doors of 645 mm, 1350 would give 670.
-    expect(changes.flatMap((c) => (c.kind === 'resize' && c.side === 'width' ? [c.to] : []))).toEqual([1300, 1250]);
-    expect(changes.flatMap((c) => (c.kind === 'add' && c.product.type === 'wardrobe' ? [c.product.width] : []))).toEqual([900, 1200]);
+    expect(changes.flatMap((c) => (c.kind === 'resize' && c.side === 'width' ? [c.to] : []))).toEqual([1400, 1350, 1300, 1250]);
+    expect(changes.flatMap((c) => (c.kind === 'add' && c.product.type === 'wardrobe' ? [c.product.width] : []))).toEqual([900, 1200, 1500, 1800]);
+    const wide = job({ ...wardrobe, options: { ...wardrobe.options, doors: 4 } });
+    // 4 doors stay narrow, but a shelf in a bay over 900 mm is left out: (1900 - 54) / 2 - 1 = 922.
+    const { changes: wider } = planSearches(saveProduct(wide, { ...wide.products[0]!, width: 1850 } as Product, newRecord), sampleSettings.sizePresets, newRecord)
+      .find((s) => s.goal === 'grow')!;
+    expect(wider).toEqual([]);
   });
 });
 

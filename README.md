@@ -151,6 +151,7 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 
 - Overall depth includes the shutter.
 - Top and bottom sit between the sides. The TV unit top sits over the sides and doors.
+- A wardrobe has 2 doors up to 1300 mm wide, 3 up to 1950 and 4 above, so that none is wider than 650 mm (`wardrobeDoors.ts`). Another number can be chosen, and then stays. 2 and 4 doors have a hanging bay and a shelf bay. 3 doors have two hanging bays and a shelf bay, all the same width.
 - Kitchen height leaves out the legs and countertop.
 - The kitchen cabinet has two top rails, not a full top.
 - Each door has the same gap on all sides, and door sizes round down to whole mm.

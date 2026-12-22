@@ -3,7 +3,7 @@ import { Card } from '../components/Card';
 import { useJob } from '../state/JobContext';
 
 const TEXT: Record<BuildProblem['kind'], (size: number, most: number) => string> = {
-  wideDoor: (size, most) => `Its doors are ${size} mm wide. Over ${most} mm, a hinged door this high tends to drop. Make it narrower, or split it into two products.`,
+  wideDoor: (size, most) => `Its doors are ${size} mm wide. Over ${most} mm, a hinged door this high tends to drop. Choose more doors on the Job screen, or make it narrower.`,
   longShelf: (size, most) => `Its longest shelf is ${size} mm. Over ${most} mm, a shelf tends to bend. Make it narrower, or add a support.`,
 };
 

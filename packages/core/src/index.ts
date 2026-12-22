@@ -7,6 +7,7 @@ export { quotationAmounts } from './costing/quotation';
 export { formatDecimal, parseDecimal } from './decimal';
 export { GST_STATES } from './gstStates';
 export { createProduct, rememberProducts, type ProductDefaults } from './createProduct';
+export { doorsForWidth, WIDEST_DOOR, withWidth } from './wardrobeDoors';
 export { saveProduct, setJobMaterials, setOwnMaterials, updateJobSettings } from './changeJob';
 export { availableMaterials, defaultMaterials, pickMaterials, sameMaterials } from './jobMaterials';
 export { hasSplitBack } from './splitBack';
@@ -21,7 +22,7 @@ export { optimize, sheetUsage } from './optimizer/optimize';
 export { buildHardware, buildPanels, hingesForDoor } from './products/build';
 export { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';
 export {
-  applyChange, ideaFinder, planSearches, rankIdeas,
+  applyChange, ideaFinder, planSearches, rankIdeas, resized,
   type AddIdea, type Change, type Idea, type Ideas, type Search, type SearchResult,
 } from './smart/ideas';
 export { BUILD_LIMITS, checkBuild, type BuildProblem } from './smart/buildCheck';

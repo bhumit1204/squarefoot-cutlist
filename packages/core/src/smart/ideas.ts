@@ -6,6 +6,7 @@ import { optimize } from '../optimizer/optimize';
 import { orderProblems } from '../order';
 import { orderToCut } from '../sizeAdjust';
 import { checkBuild } from './buildCheck';
+import { withWidth } from '../wardrobeDoors';
 import type { Mm, NewRecord, OptimizeResult, Order, Paise, Panel, Product, Settings, SizePresets } from '../types';
 
 export type Side = 'width' | 'height' | 'depth';
@@ -60,12 +61,16 @@ const SIDES: Record<Product['type'], Side[]> = {
 const MOST_PRODUCTS = 12;
 const MOST_SHOWN = 5;
 
+/** A wardrobe may get another number of doors with its width. */
+export const resized = (product: Product, side: Side, to: Mm): Product =>
+  side === 'width' ? withWidth(product, to) : { ...product, [side]: to };
+
 export function applyChange(order: Order, change: Change, newRecord: NewRecord): Order {
   if (change.kind === 'add') return saveProduct(order, change.product, newRecord);
   const product = order.products.find((p) => p.id === change.productId);
   if (!product) throw new Error('This product is no longer in the job');
   const { updatedAt } = newRecord();
-  return saveProduct(order, { ...product, [change.side]: change.to, updatedAt }, newRecord);
+  return saveProduct(order, { ...resized(product, change.side, change.to), updatedAt }, newRecord);
 }
 
 /**
@@ -125,7 +130,7 @@ export function planSearches(
       });
       const save: Search = { goal: 'save', changes: SHRINK.filter((mm) => side !== 'depth' || -mm <= MOST_OFF_DEPTH).map(resize) };
       const wider = GROW.filter((mm) =>
-        side !== 'width' || checkBuild({ ...product, width: product.width + mm }, order.settingsSnapshot).length === 0);
+        side !== 'width' || checkBuild(withWidth(product, product.width + mm), order.settingsSnapshot).length === 0);
       // A deeper cabinet is seldom wanted.
       return side === 'depth' ? [save] : [save, { goal: 'grow', changes: wider.map(resize) } satisfies Search];
     }),
@@ -136,8 +141,8 @@ export function planSearches(
     return {
       goal: 'add',
       changes: (widths.length > 0 ? widths : [product.width])
-        .filter((width) => checkBuild({ ...product, width }, order.settingsSnapshot).length === 0)
-        .map((width) => ({ kind: 'add', product: { ...product, width } })),
+        .filter((width) => checkBuild(withWidth(product, width), order.settingsSnapshot).length === 0)
+        .map((width) => ({ kind: 'add', product: withWidth(product, width) })),
     };
   });
   return [...sizes, ...adds];

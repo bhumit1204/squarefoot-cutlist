@@ -1,4 +1,5 @@
 import { defaultMaterials, pickMaterials } from './jobMaterials';
+import { doorsForWidth } from './wardrobeDoors';
 import type { HardwareKind, MaterialSet, NewRecord, Product, ProductBase, Settings } from './types';
 
 const NAMES: Record<Product['type'], string> = {
@@ -67,9 +68,10 @@ export function createProduct(
   switch (type) {
     case 'wardrobe': {
       const options = lastOf('wardrobe')?.options;
+      const size = sizes(1200, 2100, 600);
       return {
-        ...base, type, ...sizes(1200, 2100, 600),
-        options: { shelves: options?.shelves ?? 4, rodId: hardwareId(settings, 'rod', options?.rodId) },
+        ...base, type, ...size,
+        options: { doors: options?.doors ?? doorsForWidth(size.width), shelves: options?.shelves ?? 4, rodId: hardwareId(settings, 'rod', options?.rodId) },
       };
     }
     case 'kitchenBase':
