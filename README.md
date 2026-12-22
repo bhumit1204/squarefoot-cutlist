@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo. So far it has the calculation library, `packages/core`: data types, sample settings, panel and hardware formulas for three products, cut sizes, and the sheet optimizer.
+Phase 1 is a web demo. So far it has the calculation library, `packages/core`: data types, sample settings, panel and hardware formulas for three products, cut sizes, the sheet optimizer, and costing with GST.
 
 ## Setup
 
@@ -18,7 +18,7 @@ pnpm typecheck
 
 - [x] a. Core types, product formulas, tests
 - [x] b. Sheet optimizer
-- [ ] c. Costing and GST
+- [x] c. Costing and GST
 - [ ] d. Design tokens and app layout
 - [ ] e. Web screens and printing
 
@@ -27,6 +27,13 @@ pnpm typecheck
 `optimize(panels, settings)` lays the cut sizes out on sheets, one material at a time. Every layout can be cut with straight edge-to-edge cuts, as on a panel saw. It tries a fixed set of packing rules, then seeded shuffles, and keeps the layout with the fewest sheets, then the largest single offcut. It is a heuristic, so it doesn't prove that no better layout exists. The same input always gives the same result.
 
 Wastage is everything on the sheet that isn't a panel, so it includes the usable offcuts, which are also reported on their own.
+
+## Costing and GST
+
+- `calculateCost` adds up whole sheets, edge band, hardware and labour, then puts the margin on top.
+- `quotationAmounts` turns an order into bill lines, one per product, with GST and rounding to the rupee.
+- **Cost pricing** shares the job's price between the products. Sheet cost is shared by the board area each product uses.
+- **Sq.ft. pricing** charges front area × the product's rate. Hand-added panels and hardware are charged on a separate line, at cost plus margin.
 
 ## Assumptions to confirm with the client
 
@@ -39,6 +46,11 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Grain is vertical on wardrobe and kitchen doors, and horizontal on TV unit doors. It can be changed for each panel.
 - Sheet grain runs along the 2440 mm side. Panels turn on the sheet only if they have no grain.
 - The sheet edge trim includes the blade's own width.
+- Whole sheets are charged, even if part of the last one is left over.
+- Edge band is charged by finished length, with nothing added for trimming waste.
+- Front area is width × height, rounded to 0.01 sq.ft. for each unit. Labour per sq.ft. uses the same area.
+- CGST and SGST are each worked out at half the GST rate and rounded to the paisa, so they are always equal.
+- Bills are rounded to the nearest rupee, shown as a round-off line.
 - The hanging rod is the full width of its bay and is priced per metre.
 
 ## Sample values to replace

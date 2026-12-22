@@ -252,3 +252,78 @@ export interface OptimizeResult {
   /** Panels that don't fit on a sheet. Show these to the user, as they are missing from `sheets`. */
   unplaced: UnplacedPanel[];
 }
+
+// ---------- Costing ----------
+
+export interface SheetCost {
+  materialId: string;
+  sheets: number;
+  amount: Paise;
+}
+
+export interface EdgeBandLength {
+  edgeBandId: string;
+  length: Mm;
+}
+
+export interface EdgeBandCost extends EdgeBandLength {
+  amount: Paise;
+}
+
+export interface HardwareCost {
+  hardwareId: string;
+  quantity: number;
+  /** Total length, for hardware priced per metre. */
+  length?: Mm;
+  amount: Paise;
+}
+
+export interface CostBreakdown {
+  sheets: SheetCost[];
+  edgeBands: EdgeBandCost[];
+  hardware: HardwareCost[];
+  labour: Paise;
+  /** Everything above added up. */
+  cost: Paise;
+  margin: Paise;
+  /** Cost plus margin, before GST. */
+  price: Paise;
+  /** False if some panels fit on no sheet, so their board is missing from the cost. */
+  complete: boolean;
+}
+
+/** 'cost' charges cost plus margin. 'sqft' charges front area × the product's rate. */
+export type PricingMode = 'cost' | 'sqft';
+
+export interface QuotationLine {
+  /** null for the line that covers hand-added panels and hardware. */
+  productId: string | null;
+  description: string;
+  quantity: number;
+  /** Front area of one unit in hundredths of a sq.ft. 0 for hand-added items. */
+  sqftHundredths: number;
+  /** Set in 'sqft' mode. */
+  sqftRate?: Paise;
+  amount: Paise;
+}
+
+/** Either cgst and sgst are used, or igst. */
+export interface GstSplit {
+  kind: 'sameState' | 'otherState';
+  cgst: Paise;
+  sgst: Paise;
+  igst: Paise;
+  total: Paise;
+}
+
+/** The amounts on a quotation or bill. */
+export interface QuotationAmounts {
+  pricing: PricingMode;
+  lines: QuotationLine[];
+  /** The lines added up, before GST. */
+  taxable: Paise;
+  gst: GstSplit;
+  /** Added to reach a whole rupee. Can be negative. */
+  roundOff: Paise;
+  total: Paise;
+}
