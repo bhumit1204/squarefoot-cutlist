@@ -1,0 +1,95 @@
+import { cutSize } from '../cutSize';
+import type {
+  CuttingRules, MaterialUsage, OptimizeResult, Panel, Settings, SheetMaterial, SheetRect,
+} from '../types';
+import type { Orientation, PackedSheet, Piece } from './pack';
+import { findBestPacking } from './search';
+
+/** The orientations that keep the panel's grain in line with the sheet's. */
+function orientationsFor(panel: Panel, material: SheetMaterial, settings: Settings): Orientation[] {
+  const { length, width } = cutSize(panel, settings.edgeBands, settings.rules);
+  if (length <= 0 || width <= 0) {
+    throw new Error(`${panel.name}: cut size would be ${length} × ${width} mm`);
+  }
+  const straight = { length, width, rotated: false };
+  const turned = { length: width, width: length, rotated: true };
+  if (!material.hasGrain || panel.grain === 'none') {
+    return length === width ? [straight] : [straight, turned];
+  }
+  return panel.grain === 'length' ? [straight] : [turned];
+}
+
+function isUsableOffcut(rect: SheetRect, rules: CuttingRules): boolean {
+  const { minOffcutLength: a, minOffcutWidth: b } = rules;
+  return (rect.length >= a && rect.width >= b) || (rect.length >= b && rect.width >= a);
+}
+
+const area = (rects: SheetRect[]) => rects.reduce((sum, r) => sum + r.length * r.width, 0);
+
+function usageFor(
+  material: SheetMaterial, sheets: { placements: SheetRect[]; offcuts: SheetRect[] }[],
+): MaterialUsage {
+  const total = sheets.length * material.sheetLength * material.sheetWidth;
+  const share = (part: number) => (total === 0 ? 0 : Math.round((part * 10_000) / total));
+  const utilisation = share(area(sheets.flatMap((s) => s.placements)));
+  return {
+    materialId: material.id,
+    sheets: sheets.length,
+    utilisation,
+    wastage: total === 0 ? 0 : 10_000 - utilisation,
+    usableOffcuts: share(area(sheets.flatMap((s) => s.offcuts))),
+  };
+}
+
+/**
+ * Lays all panels out on sheets, one material at a time.
+ * This can take a moment on big jobs, so apps should run it off the UI thread.
+ */
+export function optimize(panels: Panel[], settings: Settings): OptimizeResult {
+  const { rules } = settings;
+  const result: OptimizeResult = { sheets: [], perMaterial: [], unplaced: [] };
+
+  for (const materialId of new Set(panels.map((p) => p.materialId))) {
+    const material = settings.materials.find((m) => m.id === materialId);
+    if (!material) throw new Error(`Material not found: ${materialId}`);
+    const usable: SheetRect = {
+      x: rules.edgeTrim,
+      y: rules.edgeTrim,
+      length: material.sheetLength - 2 * rules.edgeTrim,
+      width: material.sheetWidth - 2 * rules.edgeTrim,
+    };
+    const fits = (o: { length: number; width: number }) =>
+      o.length <= usable.length && o.width <= usable.width;
+
+    const pieces: Piece[] = [];
+    for (const panel of panels.filter((p) => p.materialId === materialId)) {
+      const all = orientationsFor(panel, material, settings);
+      const orientations = all.filter(fits);
+      if (orientations.length > 0) {
+        for (let i = 0; i < panel.quantity; i++) pieces.push({ panelId: panel.id, orientations });
+        continue;
+      }
+      const { length, width } = all[0]!;
+      const sizes = `${length} × ${width} mm, but the usable sheet is ${usable.length} × ${usable.width} mm`;
+      result.unplaced.push({
+        panelId: panel.id,
+        quantity: panel.quantity,
+        reason: fits({ length: width, width: length })
+          ? `Fits only across the grain: needs ${sizes}`
+          : `Too big: needs ${sizes}`,
+      });
+    }
+
+    const layouts = findBestPacking(pieces, usable, rules.kerf).map((sheet: PackedSheet, i) => ({
+      materialId,
+      sheetNumber: i + 1,
+      placements: sheet.placed,
+      offcuts: sheet.free
+        .filter((r) => isUsableOffcut(r, rules))
+        .sort((a, b) => b.length * b.width - a.length * a.width),
+    }));
+    result.sheets.push(...layouts);
+    result.perMaterial.push(usageFor(material, layouts));
+  }
+  return result;
+}

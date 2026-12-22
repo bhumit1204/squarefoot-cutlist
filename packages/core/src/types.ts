@@ -202,3 +202,53 @@ export interface Order extends BaseRecord {
   /** Copied when the order is made, so later rate changes don't alter old quotes. */
   settingsSnapshot: Settings;
 }
+
+// ---------- Sheet layouts ----------
+
+/** A rectangle on a sheet. x and `length` run along the sheet length, y and `width` across it. */
+export interface SheetRect {
+  x: Mm;
+  y: Mm;
+  length: Mm;
+  width: Mm;
+}
+
+/** One cut piece. Its size is the cut size, as it lies on the sheet. */
+export interface Placement extends SheetRect {
+  panelId: string;
+  /** True if the panel's length runs across the sheet. */
+  rotated: boolean;
+}
+
+export interface SheetLayout {
+  materialId: string;
+  /** 1 for the first sheet of the material. */
+  sheetNumber: number;
+  placements: Placement[];
+  /** Leftovers big enough to keep, largest first. */
+  offcuts: SheetRect[];
+}
+
+export interface MaterialUsage {
+  materialId: string;
+  sheets: number;
+  /** Share of the full sheets that ends up in panels. */
+  utilisation: BasisPoints;
+  /** Everything else, usable offcuts included. */
+  wastage: BasisPoints;
+  /** Usable offcuts as a share of the full sheets. Part of `wastage`. */
+  usableOffcuts: BasisPoints;
+}
+
+export interface UnplacedPanel {
+  panelId: string;
+  quantity: number;
+  reason: string;
+}
+
+export interface OptimizeResult {
+  sheets: SheetLayout[];
+  perMaterial: MaterialUsage[];
+  /** Panels that don't fit on a sheet. Show these to the user, as they are missing from `sheets`. */
+  unplaced: UnplacedPanel[];
+}
