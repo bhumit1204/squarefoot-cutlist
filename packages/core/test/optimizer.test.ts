@@ -160,18 +160,21 @@ describe('whole jobs', () => {
     );
   });
 
-  it('leaves one shelf on the last sheet of the sample job, whose grain rules out 4 sheets', () => {
-    // An exact solver showed that 4 sheets of 18 mm ply can't hold these panels.
-    const ply = job.filter((p) => p.materialId === SAMPLE_IDS.ply18);
-    const { sheets } = optimize(ply, sampleSettings);
-    expect(sheets).toHaveLength(5);
-    expect(sheets[4]!.placements).toHaveLength(1);
+  it('needs 4 sheets of 18 mm ply if shelves may turn, and 5 with one shelf on the last if not', () => {
+    const layOut = (settings: Settings) => {
+      const panels = [wardrobe, kitchen, tvUnit]
+        .flatMap((p) => buildPanels(p, settings, newRecord))
+        .filter((p) => p.materialId === SAMPLE_IDS.ply18);
+      const result = optimize(panels, settings);
+      expectValid(panels, settings, result);
+      return result.sheets;
+    };
+    expect(layOut(sampleSettings)).toHaveLength(4);
 
-    // They do fit when the shelves may lie across the grain.
-    const turned = ply.map((p): Panel => (/shelf/i.test(p.name) ? { ...p, grain: 'none' } : p));
-    const result = optimize(turned, sampleSettings);
-    expectValid(turned, sampleSettings, result);
-    expect(result.sheets).toHaveLength(4);
+    // An exact solver showed that 4 sheets can't hold them if all follow the grain.
+    const fixed = layOut(withRules({ shelvesCanTurn: false }));
+    expect(fixed).toHaveLength(5);
+    expect(fixed[4]!.placements).toHaveLength(1);
   });
 
   it('empties the last sheet into the others where the first attempts need one more', () => {
@@ -190,10 +193,10 @@ describe('whole jobs', () => {
   it('adds up the use of all materials', () => {
     const result = optimize(job, sampleSettings);
     const all = sheetUsage(result.sheets, sampleSettings.materials);
-    // All sheets are the same size, so this is the average weighted by sheets: 5, 2 and 2.
+    // All sheets are the same size, so this is the average weighted by sheets: 4, 2 and 2.
     const [ply, back, laminate] = result.perMaterial.map((m) => m.utilisation);
-    expect(all.sheets).toBe(9);
-    expect(Math.abs(all.utilisation - (5 * ply! + 2 * back! + 2 * laminate!) / 9)).toBeLessThan(1);
+    expect(all.sheets).toBe(8);
+    expect(Math.abs(all.utilisation - (4 * ply! + 2 * back! + 2 * laminate!) / 8)).toBeLessThan(1);
     expect(all.utilisation + all.wastage).toBe(10_000);
     expect(sheetUsage([], sampleSettings.materials)).toEqual({ sheets: 0, utilisation: 0, wastage: 0, usableOffcuts: 0 });
   });

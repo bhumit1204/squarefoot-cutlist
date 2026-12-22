@@ -39,11 +39,18 @@ export function RulesCard() {
           {mm('minOffcutLength', 'Smallest offcut length', 'Smaller leftovers count as waste', { min: 1, max: 10_000 })}
           {mm('minOffcutWidth', 'Smallest offcut width', 'Smaller leftovers count as waste', { min: 1, max: 10_000 })}
         </div>
-        <Checkbox
-          label="Take the edge band thickness off the cut size"
-          checked={rules.deductEdgeBand}
-          onChange={(deductEdgeBand) => change({ deductEdgeBand })}
-        />
+        <div className="row">
+          <Checkbox
+            label="Take the edge band thickness off the cut size"
+            checked={rules.deductEdgeBand}
+            onChange={(deductEdgeBand) => change({ deductEdgeBand })}
+          />
+          <Checkbox
+            label="Let shelves lie across the grain, which can save sheets"
+            checked={rules.shelvesCanTurn}
+            onChange={(shelvesCanTurn) => change({ shelvesCanTurn })}
+          />
+        </div>
       </Card>
       <Card title="Fitting" aside={<SampleBadge />}>
         <div className="form-grid">

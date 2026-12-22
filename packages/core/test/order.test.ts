@@ -18,7 +18,7 @@ describe('sample job', () => {
     expect(sampleOrder.products.map((p) => p.name)).toEqual(['Wardrobe', 'Kitchen base', 'TV unit']);
     expect(orderProblems(sampleOrder)).toEqual([]);
     // The same price as in costing.test.ts
-    expect(calculateCost(sampleOrder, optimize(sampleOrder.panels, sampleSettings)).price).toBe(44_871_94);
+    expect(calculateCost(sampleOrder, optimize(sampleOrder.panels, sampleSettings)).price).toBe(41_031_94);
   });
 
   it('has a known customer, unique ids, and a customer in another state', () => {

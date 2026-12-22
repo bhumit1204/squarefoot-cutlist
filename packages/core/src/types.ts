@@ -82,6 +82,8 @@ export interface CuttingRules {
   railWidth: Mm;
   /** If true, the cut size is the finished size less the edge band thickness. */
   deductEdgeBand: boolean;
+  /** Shelves may lie across the grain, which often saves sheets. */
+  shelvesCanTurn: boolean;
   /** Smaller leftovers count as waste. */
   minOffcutLength: Mm;
   minOffcutWidth: Mm;

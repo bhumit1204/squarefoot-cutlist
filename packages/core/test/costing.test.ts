@@ -59,7 +59,7 @@ describe('cost of the sample job: one of each product', () => {
   it('matches the hand-checked breakdown', () => {
     expect(calculateCost(order, layout)).toEqual({
       sheets: [
-        { materialId: SAMPLE_IDS.ply18, sheets: 5, amount: 16_000_00 },
+        { materialId: SAMPLE_IDS.ply18, sheets: 4, amount: 12_800_00 },
         { materialId: SAMPLE_IDS.backPly6, sheets: 2, amount: 2_200_00 },
         { materialId: SAMPLE_IDS.laminatePly18, sheets: 2, amount: 9_200_00 },
       ],
@@ -73,9 +73,9 @@ describe('cost of the sample job: one of each product', () => {
         { hardwareId: SAMPLE_IDS.rod, quantity: 1, length: 573, amount: 143_25 }, // 0.573 m × 250
       ],
       labour: 6_075_00, // (27.13 + 4.65 + 8.72) sq.ft. × 150
-      cost: 37_393_28,
-      margin: 7_478_66, // 20% = 7478.656
-      price: 44_871_94,
+      cost: 34_193_28,
+      margin: 6_838_66, // 20% = 6838.656
+      price: 41_031_94,
       complete: true,
     });
   });
@@ -83,16 +83,16 @@ describe('cost of the sample job: one of each product', () => {
   it('gives the hand-checked bill for a customer in the same state', () => {
     const bill = quotationAmounts(order, layout, SAME_STATE, 'cost');
     expect(bill.lines.map((l) => l.description)).toEqual(['Wardrobe', 'Kitchen base', 'TV unit']);
-    expect(bill.taxable).toBe(44_871_94);
-    // 9% = 4038.4746 each. 44871.94 + 8076.94 = 52948.88
-    expect(bill.gst).toEqual({ kind: 'sameState', cgst: 4_038_47, sgst: 4_038_47, igst: 0, total: 8_076_94 });
-    expect([bill.roundOff, bill.total]).toEqual([12, 52_949_00]);
+    expect(bill.taxable).toBe(41_031_94);
+    // 9% = 3692.8746 each. 41031.94 + 7385.74 = 48417.68
+    expect(bill.gst).toEqual({ kind: 'sameState', cgst: 3_692_87, sgst: 3_692_87, igst: 0, total: 7_385_74 });
+    expect([bill.roundOff, bill.total]).toEqual([32, 48_418_00]);
   });
 
   it('charges IGST for a customer in another state', () => {
     const bill = quotationAmounts(order, layout, OTHER_STATE, 'cost');
-    expect(bill.gst).toEqual({ kind: 'otherState', cgst: 0, sgst: 0, igst: 8_076_95, total: 8_076_95 });
-    expect([bill.roundOff, bill.total]).toEqual([11, 52_949_00]);
+    expect(bill.gst).toEqual({ kind: 'otherState', cgst: 0, sgst: 0, igst: 7_385_75, total: 7_385_75 });
+    expect([bill.roundOff, bill.total]).toEqual([31, 48_418_00]);
   });
 });
 

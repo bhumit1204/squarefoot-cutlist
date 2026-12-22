@@ -126,7 +126,7 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Each door has the same gap on all sides, and door sizes round down to whole mm.
 - Doors are banded on all four edges and carcass parts on the front edge. The TV unit top is also banded at both ends.
 - Grain is vertical on wardrobe and kitchen doors, and horizontal on TV unit doors. It can be changed for each panel.
-- Sheet grain runs along the 2440 mm side. Panels turn on the sheet only if they have no grain.
+- Sheet grain runs along the 2440 mm side. Panels turn on the sheet only if they have no grain. Shelves count as having none, so their grain may run front to back. This can be turned off in Settings, for example for wood-grain finishes.
 - The sheet edge trim includes the blade's own width.
 - Whole sheets are charged, even if part of the last one is left over.
 - Edge band is charged by finished length, with nothing added for trimming waste.
@@ -145,7 +145,7 @@ Change these on the Settings screen. The starting values are in `packages/core/s
 | Materials | Names, colours, sheet sizes and prices |
 | Edge band | 0.8 mm and 2 mm, with prices |
 | Hardware | Hinge, handle, channel and hanging rod prices |
-| Cutting | Kerf 4, sheet edge trim 10, smallest usable offcut 300 × 300 mm |
+| Cutting | Kerf 4, sheet edge trim 10, smallest usable offcut 300 × 300 mm, shelves may turn |
 | Fitting | Door gap 3, shelf clearance 1, shelf setback 20 mm |
 | Back panel | Groove method, 8 deep, 18 from the rear, 2 mm clearance |
 | Carcass | Plinth 75, kitchen rail 100 mm |

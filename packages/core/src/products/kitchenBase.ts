@@ -23,7 +23,7 @@ export function kitchenBaseLayout(product: KitchenBase, settings: Settings): Pro
       // Two parts, because only the front rail has a visible edge to band.
       { key: 'frontRail', name: 'Top rail (front)', board: 'carcass', length: c.innerWidth, width: rules.railWidth, quantity: 1, banded: FRONT_EDGE },
       { key: 'rearRail', name: 'Top rail (rear)', board: 'carcass', length: c.innerWidth, width: rules.railWidth, quantity: 1 },
-      { key: 'shelf', name: 'Shelf', board: 'carcass', length: c.innerWidth - rules.shelfClearance, width: c.shelfDepth, quantity: product.options.shelves, banded: FRONT_EDGE },
+      { key: 'shelf', name: 'Shelf', board: 'carcass', length: c.innerWidth - rules.shelfClearance, width: c.shelfDepth, quantity: product.options.shelves, grain: c.shelfGrain, banded: FRONT_EDGE },
       // There is no top panel, so only the bottom end of the back sits in a groove.
       { key: 'back', name: 'Back', board: 'back', length: backDimension(rules, aboveBottom, product.height, 1), width: backDimension(rules, c.innerWidth, product.width), quantity: 1 },
       { key: 'door', name: 'Door', board: 'shutter', length: doors.height, width: doors.width, quantity: doors.count, banded: ALL_EDGES },

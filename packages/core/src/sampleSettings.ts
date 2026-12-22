@@ -30,6 +30,8 @@ const SHEET = { sheetLength: 2440, sheetWidth: 1220 };
 /** Every rate, rule and tax value here is a sample — replace with your values. */
 export const sampleSettings: Settings = {
   ...record(100),
+  // Jobs made with other settings show a notice, so change this along with the values below.
+  updatedAt: '2026-12-22T00:00:00.000Z',
   materials: [
     { ...record(1), name: '18mm BWP ply', colour: 'White', thickness: 18, ...SHEET, hasGrain: true, pricePerSheet: 3_200_00 },
     { ...record(2), name: '18mm MDF', colour: 'Plain', thickness: 18, ...SHEET, hasGrain: false, pricePerSheet: 1_900_00 },
@@ -59,6 +61,7 @@ export const sampleSettings: Settings = {
     plinthHeight: 75,
     railWidth: 100,
     deductEdgeBand: true,
+    shelvesCanTurn: true,
     minOffcutLength: 300,
     minOffcutWidth: 300,
     hingeSteps: [

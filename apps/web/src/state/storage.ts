@@ -49,8 +49,22 @@ function fillSettings(saved: Partial<Settings> | null | undefined): Settings {
 }
 
 /** Saved settings, or the samples if nothing usable is saved. */
-export const loadSettings = (): Settings => fillSettings(read<Settings>(SETTINGS_KEY));
+export function loadSettings(): Settings {
+  const saved = read<Settings>(SETTINGS_KEY);
+  const settings = fillSettings(saved);
+  // The new date makes jobs from before this rule offer to update.
+  return saved?.rules && saved.rules.shelvesCanTurn === undefined
+    ? { ...settings, updatedAt: sampleSettings.updatedAt }
+    : settings;
+}
 export const saveSettings = (settings: Settings): boolean => write(SETTINGS_KEY, settings);
+
+/** Jobs saved before shelves could turn keep the rule they were made with, so their price stays. */
+function fillSnapshot(saved: Settings): Settings {
+  const filled = fillSettings(saved);
+  const shelvesCanTurn = saved?.rules?.shelvesCanTurn ?? false;
+  return { ...filled, rules: { ...filled.rules, shelvesCanTurn } };
+}
 
 /** The saved customers and job, or the samples if nothing usable is saved. */
 export function loadJob(): JobData {
@@ -71,7 +85,7 @@ export function loadJob(): JobData {
       ...order,
       // Not in jobs saved before the cut list screen existed.
       sizeAdjustments: order.sizeAdjustments ?? [],
-      settingsSnapshot: fillSettings(order.settingsSnapshot),
+      settingsSnapshot: fillSnapshot(order.settingsSnapshot),
     },
   };
 }

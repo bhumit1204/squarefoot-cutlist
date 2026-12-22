@@ -31,7 +31,7 @@ export function tvUnitLayout(product: TvUnit, settings: Settings): ProductLayout
       { key: 'side', name: 'Side', board: 'carcass', length: belowTop, width: c.carcassDepth, quantity: 2, banded: FRONT_EDGE },
       { key: 'bottom', name: 'Bottom', board: 'carcass', length: c.innerWidth, width: c.carcassDepth, quantity: 1, banded: FRONT_EDGE },
       { key: 'partition', name: 'Partition', board: 'carcass', length: innerHeight, width: c.usableDepth, quantity: 2, banded: FRONT_EDGE },
-      { key: 'openShelf', name: 'Open shelf', board: 'carcass', length: openBay - rules.shelfClearance, width: c.shelfDepth, quantity: product.options.openShelves, banded: FRONT_EDGE },
+      { key: 'openShelf', name: 'Open shelf', board: 'carcass', length: openBay - rules.shelfClearance, width: c.shelfDepth, quantity: product.options.openShelves, grain: c.shelfGrain, banded: FRONT_EDGE },
       { key: 'back', name: 'Back', board: 'back', length: backDimension(rules, c.innerWidth, product.width), width: backDimension(rules, innerHeight, product.height), quantity: 1 },
       // These doors are wider than tall, so the grain runs across them, in line with the top.
       { key: 'door', name: 'Door', board: 'shutter', length: doors.height, width: doors.width, quantity: doors.count, grain: 'width', banded: ALL_EDGES },

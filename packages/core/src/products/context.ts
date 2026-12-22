@@ -1,4 +1,4 @@
-import type { CuttingRules, Mm, ProductBase, Settings, SheetMaterial } from '../types';
+import type { CuttingRules, GrainDirection, Mm, ProductBase, Settings, SheetMaterial } from '../types';
 
 /** The materials, rules and depths that all product formulas share. */
 export interface ProductContext {
@@ -13,6 +13,7 @@ export interface ProductContext {
   /** Depth in front of the back panel. */
   usableDepth: Mm;
   shelfDepth: Mm;
+  shelfGrain: GrainDirection;
 }
 
 export function productContext(product: ProductBase, settings: Settings): ProductContext {
@@ -45,6 +46,7 @@ export function productContext(product: ProductBase, settings: Settings): Produc
     carcassDepth,
     usableDepth,
     shelfDepth: usableDepth - rules.shelfSetback,
+    shelfGrain: rules.shelvesCanTurn ? 'none' : 'length',
   };
 }
 

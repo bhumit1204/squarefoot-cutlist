@@ -147,6 +147,20 @@ describe('grain', () => {
     expect([p.door!.grain, p.side!.grain, p.top!.grain]).toEqual(['length', 'none', 'length']);
   });
 
+  it('lets only shelves turn, and only while the rule is on', () => {
+    for (const product of [wardrobe, kitchen, tvUnit]) {
+      const panels = buildPanels(product, sampleSettings, recordFactory())
+        .filter((p) => p.materialId === SAMPLE_IDS.ply18);
+      for (const p of panels) expect(p.grain).toBe(/shelf/i.test(p.name) ? 'none' : 'length');
+
+      const fixed = panelsByKey(product, withRules({ shelvesCanTurn: false }));
+      expect((fixed.shelf ?? fixed.openShelf)!.grain).toBe('length');
+    }
+    // A choice made for one part wins over the rule.
+    const edited = { ...wardrobe, panelEdits: { shelf: { grain: 'length' } } } satisfies Product;
+    expect(panelsByKey(edited).shelf!.grain).toBe('length');
+  });
+
   it('is always none on a material without grain', () => {
     const p = panelsByKey({
       ...tvUnit, shutterMaterialId: SAMPLE_IDS.mdf18, panelEdits: { door: { grain: 'width' } },
