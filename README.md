@@ -76,6 +76,22 @@ Each product has a front view sketch that follows its sizes. Dashed lines are sh
 
 **Print or save PDF** opens the browser's print window. The app is laid out for A4 upright. Page numbers appear in Chrome and Edge 131 or newer. Turn off the browser's own headers and footers in that window for a cleaner page.
 
+## Online demo
+
+The client build is a folder of plain files, set up for Cloudflare's free `workers.dev` hosting in `apps/web/wrangler.jsonc`. Nothing goes online until you run this, which tests, builds and uploads:
+
+```bash
+pnpm publish-demo
+```
+
+The first time, it opens the browser to sign in to Cloudflare. At the end it prints the address, `https://cutlist-demo.<your-subdomain>.workers.dev`. Run it again to update the demo. Pushing to GitHub doesn't change it.
+
+- **Anyone with the link can open it.** Search engines are told to leave it out. To let in only the people you choose, turn on Cloudflare Access for the Worker in the Cloudflare dashboard.
+- **Each visitor has their own copy.** Settings and jobs stay in their browser. You can't see theirs, and they can't see yours.
+- **Starting values are public.** They are samples now, so don't put real prices or customers in `sampleSettings.ts` or `sampleJob.ts` while the demo is open to everyone.
+- `apps/web/public/_headers` only allows files from the demo's own address. Add to it if the app ever loads something from another site.
+- To take it down, delete the `cutlist-demo` Worker in the dashboard.
+
 ## Styling
 
 Plain CSS, all under `apps/web/src`.

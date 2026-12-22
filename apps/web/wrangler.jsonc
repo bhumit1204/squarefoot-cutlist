@@ -1,0 +1,9 @@
+{
+  // Puts the client build online with Cloudflare. See "Online demo" in README.md.
+  // The name becomes part of the address: https://cutlist-demo.<your-subdomain>.workers.dev
+  "name": "cutlist-demo",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "preview_urls": false
+}
