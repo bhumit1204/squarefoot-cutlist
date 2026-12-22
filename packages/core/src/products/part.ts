@@ -24,8 +24,8 @@ export interface Doors {
 export interface ProductLayout {
   parts: Part[];
   doors: Doors;
-  /** Hanging rod for each unit, if the product has one. */
-  rod?: { hardwareId: string; length: Mm };
+  /** Hanging rods for each unit, if the product has any. */
+  rod?: { hardwareId: string; length: Mm; count: number };
 }
 
 export const ALL_EDGES: (keyof PanelEdges)[] = ['l1', 'l2', 'w1', 'w2'];

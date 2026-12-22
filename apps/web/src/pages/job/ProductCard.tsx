@@ -1,6 +1,6 @@
 import {
   buildPanels, clearPanelEdits, formatDecimal, hasSplitBack, productProblem, removeProduct, saveProduct,
-  setOwnMaterials, sqftHundredths, type Paise, type PanelEdit, type Product, type UnplacedPanel,
+  setOwnMaterials, sqftHundredths, withWidth, type Paise, type PanelEdit, type Product, type UnplacedPanel,
 } from '@squarefoot/core';
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '../../components/Badge';
@@ -83,7 +83,7 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
     updateOrder(saveProduct(undone, undone.products.find((p) => p.id === product.id)!, newRecord));
   };
 
-  const width = { ...WIDTH, value: product.width, onChange: (value: number) => change({ width: value }) };
+  const width = { ...WIDTH, value: product.width, onChange: (value: number) => save(withWidth(product, value)) };
   const height = { ...HEIGHT, value: product.height, onChange: (value: number) => change({ height: value }) };
   const shelves = (value: number, onChange: (shelves: number) => void) => (
     <Stepper label="Shelves" {...SHELVES} value={value} onChange={onChange} />
@@ -138,6 +138,9 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
             )}
             <div className="product-card__steppers">
               <Stepper label="Quantity" min={1} max={500} typed value={product.quantity} onChange={(quantity) => change({ quantity })} />
+              {product.type === 'wardrobe' && (
+                <Stepper label="Doors" min={2} max={4} value={product.options.doors ?? 2} onChange={(n) => save({ ...product, options: { ...product.options, doors: n === 2 || n === 3 ? n : 4 } })} />
+              )}
               {product.type === 'wardrobe' && shelves(product.options.shelves, (n) => save({ ...product, options: { ...product.options, shelves: n } }))}
               {product.type === 'kitchenBase' && (
                 <>

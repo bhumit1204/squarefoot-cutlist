@@ -83,6 +83,7 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
                   {product && (
                     <span className="bill__item-detail">
                       {product.width} W × {product.height} H × {product.depth} D mm
+                      {product.type === 'wardrobe' && `, ${product.options.doors ?? 2} doors`}
                       {shutter && `. Shutters: ${[shutter.name, shutter.colour].filter(Boolean).join(', ')}`}
                     </span>
                   )}

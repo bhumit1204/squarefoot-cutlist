@@ -34,24 +34,29 @@ function draw(product: Product, settings: Settings): Drawing {
     const each = (w - (count + 1) * doorGap) / count;
     return Array.from({ length: count }, (_, i) => ({
       x: x + doorGap + i * (each + doorGap), y: y + doorGap, width: each, height: h - 2 * doorGap,
-      handle: i === 0 ? 'right' : 'left',
+      // In pairs, and an odd one at the end opens the same way as the one before it.
+      handle: i % 2 === 0 && (count === 1 || i < count - 1) ? 'right' : 'left',
     }));
   };
 
   switch (product.type) {
     case 'wardrobe': {
       const bottom = height - plinthHeight;
-      const middle = width / 2;
+      const doors = product.options.doors ?? 2;
+      // As in the cut list, 3 doors have two hanging bays, others one.
+      const bays = doors === 3 ? 3 : 2;
+      const partitions = Array.from({ length: bays - 1 }, (_, i) => ((i + 1) * width) / bays);
+      const shelvesFrom = partitions.at(-1)!;
       const loft = Math.min(350, bottom * 0.2);
       return {
         boards: [{ x: 0, y: bottom, width, height: plinthHeight }],
-        doors: doorsIn(0, 0, width, bottom, 2),
+        doors: doorsIn(0, 0, width, bottom, doors),
         hidden: [
-          { x1: middle, x2: middle, y1: t, y2: bottom - t },
-          across(t, middle, loft),
-          // The hanging rod
-          across(t, middle, loft + Math.min(80, bottom * 0.05)),
-          ...spread(product.options.shelves, t, bottom - t).map((y) => across(middle, width - t, y)),
+          ...partitions.map((x) => ({ x1: x, x2: x, y1: t, y2: bottom - t })),
+          across(t, shelvesFrom, loft),
+          // The hanging rods
+          across(t, shelvesFrom, loft + Math.min(80, bottom * 0.05)),
+          ...spread(product.options.shelves, t, bottom - t).map((y) => across(shelvesFrom, width - t, y)),
         ],
         shelves: [],
       };

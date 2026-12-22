@@ -7,6 +7,7 @@ export { quotationAmounts } from './costing/quotation';
 export { formatDecimal, parseDecimal } from './decimal';
 export { GST_STATES } from './gstStates';
 export { createProduct, rememberProducts, type ProductDefaults } from './createProduct';
+export { doorsForWidth, WIDEST_DOOR, withWidth } from './wardrobeDoors';
 export { saveProduct, setJobMaterials, setOwnMaterials, updateJobSettings } from './changeJob';
 export { availableMaterials, defaultMaterials, pickMaterials, sameMaterials } from './jobMaterials';
 export { hasSplitBack } from './splitBack';

@@ -171,7 +171,12 @@ export interface ProductBase extends BaseRecord, MaterialSet {
 
 export interface Wardrobe extends ProductBase {
   type: 'wardrobe';
-  options: { shelves: number; rodId: string };
+  options: {
+    /** 2 if it is left out, as in jobs from before this could be chosen. */
+    doors?: 2 | 3 | 4;
+    shelves: number;
+    rodId: string;
+  };
 }
 
 export interface KitchenBase extends ProductBase {

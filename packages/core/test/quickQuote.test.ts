@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SAMPLE_IDS, availableMaterials, createProduct, defaultMaterials, editPanel, emptyOrder, hasSplitBack, optimize,
   orderProblems, rememberProducts, saveProduct, setJobMaterials, setOwnMaterials, sampleSettings,
-  updateJobSettings, type Order, type Product, type Settings,
+  updateJobSettings, withWidth, type Order, type Product, type Settings,
 } from '../src';
 import { kitchen, recordFactory, tvUnit, wardrobe } from './helpers';
 
@@ -51,7 +51,7 @@ describe('remembered products', () => {
     const p = createProduct('wardrobe', [], sampleSettings, newRecord, { remembered: [last] });
     expect(p).toMatchObject({
       name: 'Wardrobe 1', width: 1750, height: 2400, depth: 600, quantity: 1, sqftRate: 1_400_00,
-      options: { shelves: 6, rodId: SAMPLE_IDS.rod },
+      options: { doors: 3, shelves: 6, rodId: SAMPLE_IDS.rod },
     });
     expect(p.panelEdits).toBeUndefined();
     expect(createProduct('kitchenBase', [], sampleSettings, newRecord, { remembered: [last] }).width).toBe(600);
@@ -74,7 +74,7 @@ describe('a back wider than a sheet', () => {
     for (const product of [wardrobe, kitchen, tvUnit]) {
       const { widths, heights, depths } = sampleSettings.sizePresets[product.type];
       for (const width of widths) for (const height of heights) for (const depth of depths) {
-        const order = saveProduct(empty, { ...product, width, height, depth } as Product, newRecord);
+        const order = saveProduct(empty, { ...withWidth(product, width), height, depth } as Product, newRecord);
         expect(orderProblems(order)).toEqual([]);
         expect(optimize(order.panels, sampleSettings).unplaced).toEqual([]);
       }
