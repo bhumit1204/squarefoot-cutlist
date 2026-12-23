@@ -35,7 +35,7 @@ export function ExtraHardwareCard() {
   };
 
   return (
-    <Card title="Extra hardware" description="Anything the products don’t already include, such as drawer channels.">
+    <Card title="Extra hardware" description="Anything the products don’t already include, such as a lock or a light.">
       {uses.length > 0 && (
         <DataTable caption="Extra hardware" columns={columns(unit)}>
           {uses.map((use, i) => {
