@@ -1,28 +1,43 @@
-import { formatDecimal, type Customer, type Order, type QuotationAmounts } from '@squarefoot/core';
+import { formatDecimal, type DocumentCustomer, type DocumentKind, type DocumentOrder, type QuotationAmounts } from '@squarefoot/core';
 import { Logo } from '../../components/Logo';
 import { doorText } from '../../doorText';
-import { amount, amountInWords, rupees } from '../../format';
+import { amount, amountInWords, longDate, rupees } from '../../format';
 import { stateName } from '../../states';
-import type { DocumentKind } from '../../state/storage';
 import { productColour } from '../../components/productColour';
-import { useUnits } from '../../state/useUnits';
+import { UnitContext, useUnits } from '../../state/useUnits';
 import { ProductSketch } from '../job/ProductSketch';
 import './BillDocument.css';
 
 interface Props {
   kind: DocumentKind;
   amounts: QuotationAmounts;
-  order: Order;
-  customer: Customer;
+  order: DocumentOrder;
+  customer: DocumentCustomer;
+  /** In India, as '2026-12-23'. */
+  date: string;
+  /** With its revision. undefined if it isn't saved yet. */
+  number?: string;
+  /** Not a real one. */
+  demo: boolean;
+  cancelled?: boolean;
 }
 
 /** The quotation or bill as the customer sees it: one A4 page on screen, and the same on paper. */
-export function BillDocument({ kind, amounts, order, customer }: Props) {
+export function BillDocument(props: Props) {
+  return <UnitContext value={props.order.settingsSnapshot.units}><Page {...props} /></UnitContext>;
+}
+
+function Page({ kind, amounts, order, customer, date, number, demo, cancelled }: Props) {
   const { company, gst, materials, laminates } = order.settingsSnapshot;
   const { size, unit, label: unitLabel } = useUnits();
-  const title = kind === 'bill' ? 'Bill' : 'Quotation';
+  const isBill = kind === 'bill';
+  const title = isBill ? (demo ? 'Bill' : 'Tax invoice') : 'Quotation';
+  const watermark = cancelled ? 'CANCELLED' : demo ? 'DEMO — NOT A TAX INVOICE' : number ? null : 'DRAFT';
+  const bank = [
+    ['Bank', company.bankName], ['Account name', company.accountName], ['Account number', company.accountNumber],
+    ['IFSC', company.ifsc], ['UPI', company.upiId],
+  ].filter(([, value]) => value);
   const perSqft = amounts.pricing === 'sqft';
-  const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   // Half of the rate can end in half a hundredth of a percent, so it needs 3 decimals.
   const halfRate = formatDecimal(gst * 5, 3);
 
@@ -32,7 +47,7 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
 
   return (
     <article className="bill" aria-label={title}>
-      <p className="bill__watermark">DEMO — NOT A TAX INVOICE</p>
+      {watermark && <p className="bill__watermark">{watermark}</p>}
 
       <header className="bill__header">
         <div>
@@ -40,22 +55,26 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
           <p className="bill__address">{company.address}</p>
           {company.gstin && <p>GSTIN: {company.gstin}</p>}
           <p>State: {stateName(company.stateCode)}</p>
+          {(company.phone || company.email) && <p>{[company.phone, company.email].filter(Boolean).join(', ')}</p>}
         </div>
         <h2 className="bill__title">{title}</h2>
       </header>
 
       <div className="bill__parties">
         <div>
-          <h3 className="bill__label">{kind === 'bill' ? 'Bill to' : 'Prepared for'}</h3>
+          <h3 className="bill__label">{isBill ? 'Bill to' : 'Prepared for'}</h3>
           <p className="bill__customer">{customer.name}</p>
           <p className="bill__address">{customer.address}</p>
           {customer.phone && <p>Phone: {customer.phone}</p>}
+          {customer.gstin && <p>GSTIN: {customer.gstin}</p>}
         </div>
         <dl className="bill__facts">
+          <dt>{title} number</dt>
+          <dd>{number ?? 'Given when saved'}</dd>
           <dt>Job number</dt>
           <dd>{order.number}</dd>
           <dt>Date</dt>
-          <dd>{date}</dd>
+          <dd>{longDate(date)}</dd>
           {customer.stateCode && (
             <>
               <dt>Place of supply</dt>
@@ -99,6 +118,7 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
                       {shutter && finish && `, with ${nameOf(finish)}`}
                     </span>
                   )}
+                  {isBill && company.hsn && <span className="bill__item-hsn">HSN {company.hsn}</span>}
                 </td>
                 <td className="bill__number">{line.quantity}</td>
                 {perSqft && <td className="bill__number">{product ? amount(line.sqftHundredths * line.quantity) : '–'}</td>}
@@ -114,6 +134,14 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
         <div className="bill__words">
           <h3 className="bill__label">Total in words</h3>
           <p>{amountInWords(amounts.total)}</p>
+          {bank.length > 0 && (
+            <>
+              <h3 className="bill__label bill__label--later">Pay to</h3>
+              <dl className="bill__bank">
+                {bank.map(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label} value`}>{value}</dd>])}
+              </dl>
+            </>
+          )}
         </div>
         <dl className="bill__totals">
           <dt>Amount before GST</dt>
@@ -126,8 +154,15 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
         </dl>
       </div>
 
+      {company.terms && (
+        <div className="bill__terms">
+          <h3 className="bill__label">Terms</h3>
+          <p>{company.terms}</p>
+        </div>
+      )}
+
       <footer className="bill__signatures">
-        <p>{kind === 'bill' ? 'Received by' : 'Accepted by'}</p>
+        <p>{isBill ? 'Received by' : 'Accepted by'}</p>
         <p>For {company.name}</p>
       </footer>
     </article>

@@ -1,7 +1,8 @@
-import type { QuotationAmounts, UnplacedPanel } from '@squarefoot/core';
-import { useMemo, useState } from 'react';
+import { priceJob, type CostBreakdown, type Product, type QuotationAmounts, type UnplacedPanel } from '@squarefoot/core';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from './api';
 import { useJob } from './JobContext';
-import { priceJob } from './priceJob';
+import { useSession } from './SessionContext';
 import { useSheetLayout } from './SheetLayoutContext';
 
 interface Price {
@@ -10,19 +11,53 @@ interface Price {
   /** Sheets of sunmica, which aren't counted in `sheets`. */
   laminateSheets: number;
   amounts: QuotationAmounts | null;
+  /** The products that still need a rate for sq.ft. pricing. */
+  noRate: Product[];
+  /** What it costs to make. Only for the owner. */
+  cost?: CostBreakdown;
   /** Why there are no amounts. */
   reason?: string;
   /** Panels that fit on no sheet. */
   unplaced: UnplacedPanel[];
 }
+type Amounts = Pick<Price, 'amounts' | 'noRate' | 'cost'>;
 
-const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, unplaced: [], ...(reason && { reason }) });
+const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, noRate: [], unplaced: [], ...(reason && { reason }) });
+
+/** The amounts of the job on screen. null while they are worked out. */
+function useAmounts(): Amounts | 'failed' | null {
+  const { isOwner } = useSession();
+  const { customers, order, pricing } = useJob();
+  const layout = useSheetLayout();
+  const stateCode = customers.find((c) => c.id === order.customerId)?.stateCode ?? '';
+  const ready = layout.status === 'ready' && layout.result.unplaced.length === 0 ? layout : null;
+
+  const own = useMemo(
+    () => (isOwner && ready ? priceJob(ready.order, ready.result, { stateCode }, pricing) : null),
+    [isOwner, ready, stateCode, pricing],
+  );
+
+  // Staff don't have the rates in their browser, so the server works it out for them.
+  const [reply, setReply] = useState<{ of: unknown[]; amounts: Amounts | 'failed' } | null>(null);
+  useEffect(() => {
+    if (isOwner || !ready) return;
+    let isCurrent = true;
+    const show = (amounts: Amounts | 'failed') => isCurrent && setReply({ of: [ready, stateCode, pricing], amounts });
+    api<Amounts>('POST', '/price', { order: ready.order, perMaterial: ready.result.perMaterial, pricing, stateCode })
+      .then(show, () => show('failed'));
+    return () => {
+      isCurrent = false;
+    };
+  }, [isOwner, ready, stateCode, pricing]);
+
+  if (isOwner) return own;
+  return reply && [ready, stateCode, pricing].every((x, i) => x === reply.of[i]) ? reply.amounts : null;
+}
 
 /** The price of the current job. While a change is worked out, it is the one from before, marked `old`. */
 export function useJobPrice(): Price & { old: boolean } {
-  const { customers, order, pricing } = useJob();
   const layout = useSheetLayout();
-  const customer = customers.find((c) => c.id === order.customerId);
+  const amounts = useAmounts();
 
   const now = useMemo<Price | null>(() => {
     switch (layout.status) {
@@ -34,13 +69,14 @@ export function useJobPrice(): Price & { old: boolean } {
         const { unplaced } = layout.result;
         const isLaminate = ({ materialId }: { materialId: string }) => layout.order.settingsSnapshot.laminates.some((l) => l.id === materialId);
         const laminateSheets = layout.result.sheets.filter(isLaminate).length;
-        const sheets = layout.result.sheets.length - laminateSheets;
-        if (unplaced.length > 0) return { sheets, laminateSheets, amounts: null, unplaced, reason: 'Some panels don’t fit' };
-        const { amounts } = priceJob(layout.order, layout.result, customer, pricing);
-        return { sheets, laminateSheets, amounts, unplaced, ...(!amounts && { reason: 'Sq.ft. rate missing' }) };
+        const counts = { sheets: layout.result.sheets.length - laminateSheets, laminateSheets, unplaced };
+        if (unplaced.length > 0) return { ...counts, amounts: null, noRate: [], reason: 'Some panels don’t fit' };
+        if (!amounts) return null;
+        if (amounts === 'failed') return { ...counts, amounts: null, noRate: [], reason: 'No connection' };
+        return { ...counts, ...amounts, ...(!amounts.amounts && { reason: 'Sq.ft. rate missing' }) };
       }
     }
-  }, [layout, customer, pricing]);
+  }, [layout, amounts]);
 
   const [shown, setShown] = useState<Price>(() => none());
   if (now && now !== shown) setShown(now);

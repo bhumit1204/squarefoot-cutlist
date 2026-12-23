@@ -79,6 +79,10 @@ table {
 }
 
 /* Layout helpers */
+:where(a) {
+  color: var(--color-accent);
+}
+
 .stack {
   display: grid;
   /* Lets wide content, such as tables, scroll inside its card instead of widening the page */

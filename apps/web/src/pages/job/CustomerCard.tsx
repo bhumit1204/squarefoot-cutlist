@@ -1,4 +1,4 @@
-import type { Customer } from '@squarefoot/core';
+import { gstinProblem, type Customer } from '@squarefoot/core';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -53,6 +53,10 @@ export function CustomerCard({ startTyping }: { startTyping: boolean }) {
             hint={(customer.stateCode || homeState) === homeState ? 'Same state: CGST and SGST' : 'Other state: IGST'}
             value={customer.stateCode} onChange={(stateCode) => save({ stateCode })}
           />
+          <TextField
+            label="GSTIN" hint="Only for a business" value={customer.gstin ?? ''} onChange={(gstin) => save({ gstin: gstin.toUpperCase() })}
+            error={customer.gstin ? gstinProblem(customer.gstin, customer.stateCode || undefined) : null}
+          />
           <TextField label="Address" rows={3} value={customer.address} onChange={(address) => save({ address })} />
         </div>
       </Card>
@@ -72,6 +76,7 @@ export function CustomerCard({ startTyping }: { startTyping: boolean }) {
       <p className="customer-card__detail">{customer.phone || 'No phone number'}</p>
       {customer.address && <p className="customer-card__detail">{customer.address}</p>}
       {customer.stateCode && <p className="customer-card__detail">{stateName(customer.stateCode)}</p>}
+      {customer.gstin && <p className="customer-card__detail">GSTIN {customer.gstin}</p>}
     </Card>
   );
 }
@@ -119,7 +124,7 @@ function QuickCustomer({ startTyping, addingId, onAdding, onPicked, onCancel }: 
   };
   const pick = (customer: Customer) => {
     // The one used last goes first.
-    update({ customers: [customer, ...others.filter((c) => c.id !== customer.id)] });
+    update({ customers: [{ ...customer, updatedAt: new Date().toISOString() }, ...others.filter((c) => c.id !== customer.id)] });
     updateOrder({ customerId: customer.id });
     onAdding(null);
     onPicked();

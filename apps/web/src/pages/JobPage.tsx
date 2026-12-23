@@ -2,29 +2,33 @@ import {
   availableMaterials, emptyOrder, nextOrderNumber, sampleCustomers, sampleOrder, saveProduct, type Product,
 } from '@squarefoot/core';
 import { useState } from 'react';
-import { Button } from '../components/Button';
+import { Button, LinkButton } from '../components/Button';
 import { Card } from '../components/Card';
 import { InlineEdit } from '../components/InlineEdit';
 import { LineIcon } from '../components/LineIcon';
-import { SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
-import { SelectField } from '../components/SelectField';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { TextField } from '../components/TextField';
-import { hasContent, useJob } from '../state/JobContext';
+import { pageLink } from '../routes';
+import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
+import { useSession } from '../state/SessionContext';
 import { useSettings } from '../state/SettingsContext';
+import { hasContent } from '../state/storage';
 import { useJobPrice } from '../state/useJobPrice';
 import { CustomerCard } from './job/CustomerCard';
 import { ExtraHardwareCard } from './job/ExtraHardwareCard';
 import { MaterialsCard } from './job/MaterialsCard';
+import { OpenJobDialog } from './job/OpenJobDialog';
 import { ProductCard } from './job/ProductCard';
 import { ProductGallery } from './job/ProductGallery';
 import './JobPage.css';
 
 export function JobPage() {
   const { settings } = useSettings();
-  const { customers, order, recent, saved, update, updateOrder, openOrder } = useJob();
+  const { customers, order, jobs, update, updateOrder, openOrder, openJob } = useJob();
+  const { isOwner } = useSession();
+  const [opening, setOpening] = useState(false);
   const { amounts, unplaced, old } = useJobPrice();
   const [startedId, setStartedId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -33,7 +37,7 @@ export function JobPage() {
 
   const startNew = () => {
     // An empty job isn't kept, so its number is free again.
-    const taken = new Set([...(hasContent(order) ? [order] : []), ...recent].map((o) => o.number));
+    const taken = new Set([...(hasContent(order) ? [order] : []), ...jobs].map((o) => o.number));
     let number = order.number;
     while (taken.has(number)) number = nextOrderNumber(number);
     const next = emptyOrder(number, settings, newRecord, availableMaterials(order.materials, settings));
@@ -42,9 +46,11 @@ export function JobPage() {
     openOrder(next);
   };
   const loadSample = () => {
-    const mine = [order, ...recent].find((o) => o.id === sampleOrder.id);
-    const changed = mine && mine.updatedAt !== sampleOrder.updatedAt;
-    if (changed && !window.confirm('Undo all your changes to the sample job?')) return;
+    if (order.id === sampleOrder.id) {
+      if (order.updatedAt !== sampleOrder.updatedAt && !window.confirm('Undo all changes to the sample job?')) return;
+    } else if (jobs.some((j) => j.id === sampleOrder.id)) {
+      return void openJob(sampleOrder.id);
+    }
     // Bring back the job's customer too, if it was deleted.
     const missing = sampleCustomers.filter(
       (c) => c.id === sampleOrder.customerId && !customers.some((k) => k.id === c.id),
@@ -69,25 +75,14 @@ export function JobPage() {
         }
         actions={
           <>
-            {recent.length > 0 && (
-              <SelectField
-                label="Open an earlier job" hideLabel value=""
-                options={[
-                  { value: '', label: 'Earlier jobs…' },
-                  ...recent.map((o) => ({
-                    value: o.id,
-                    label: [o.number, customers.find((c) => c.id === o.customerId)?.name].filter(Boolean).join(', '),
-                  })),
-                ]}
-                onChange={(id) => openOrder(recent.find((o) => o.id === id)!)}
-              />
-            )}
-            <Button onClick={loadSample}>Load sample job</Button>
+            {jobs.length > 0 && <Button onClick={() => setOpening(true)}>Open a job</Button>}
+            {!isEmpty && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers</LinkButton>}
+            {isOwner && settings.company.demo && <Button onClick={loadSample}>Load sample job</Button>}
             <Button onClick={startNew}>New job</Button>
           </>
         }
       />
-      <SaveWarning saved={saved} />
+      {opening && <OpenJobDialog onClose={() => setOpening(false)} />}
       <SettingsChangedNotice />
       {/* The keys give each job fresh cards */}
       <div className="job__top">

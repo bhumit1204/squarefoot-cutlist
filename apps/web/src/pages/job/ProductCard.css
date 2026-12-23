@@ -79,6 +79,15 @@
   font-weight: var(--font-weight-normal);
 }
 
+.product-card__fixed {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.product-card__save {
+  margin-top: var(--space-4);
+}
+
 .product-card__depth {
   padding: 0;
   background: none;

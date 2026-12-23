@@ -5,7 +5,7 @@ import { useUnits } from '../../state/useUnits';
 import './ProductSketch.css';
 
 /** The largest a product is drawn, in pixels. */
-const SIZES = { bill: { width: 104, height: 84 }, small: { width: 150, height: 110 }, large: { width: 300, height: 280 } };
+const SIZES = { tiny: { width: 56, height: 48 }, bill: { width: 104, height: 84 }, small: { width: 150, height: 110 }, large: { width: 300, height: 280 } };
 
 /** Around the outside, so not worth drawing through a door. */
 const FRAME = ['side', 'top', 'bottom', 'frontRail', 'rearRail', 'plinth'];

@@ -1,0 +1,123 @@
+.stickers__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4) var(--space-6);
+}
+
+/* Real sizes, on screen as well. Small screens scroll sideways. */
+.stickers {
+  display: grid;
+  gap: var(--space-4);
+  overflow-x: auto;
+}
+
+.stickers__page {
+  margin: 0 auto;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* The usual sheet with 2 × 5 stickers of 99.1 × 57 mm */
+.stickers__page--a4 {
+  display: grid;
+  grid-template-columns: repeat(2, 99.1mm);
+  grid-template-rows: repeat(5, 57mm);
+  column-gap: 2.5mm;
+  width: 210mm;
+  height: 296.5mm;
+  padding: 5.75mm 4.65mm;
+}
+
+.stickers__page--roll100 {
+  width: 100mm;
+  height: 50mm;
+}
+
+.stickers__page--roll75 {
+  width: 75mm;
+  height: 50mm;
+}
+
+.sticker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 3mm 4mm 2mm;
+  overflow: hidden;
+  color: #000000;
+  font-size: 8.5pt;
+  line-height: 1.25;
+}
+
+.stickers__page--a4 .sticker {
+  outline: 1px dashed var(--color-border);
+}
+
+.sticker__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2mm;
+  white-space: nowrap;
+}
+
+.sticker .logo {
+  font-size: 9pt;
+}
+
+.stickers__page--roll75 .logo__suffix {
+  display: none;
+}
+
+.sticker__name {
+  margin-top: 1mm;
+  overflow: hidden;
+  font-size: 12pt;
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker__first {
+  overflow: hidden;
+  font-size: 10.5pt;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The barcode takes the height that is left, and nearly the full width */
+.sticker .barcode {
+  flex: 1;
+  margin: 1.5mm -2mm 0;
+}
+
+@media print {
+  .stickers {
+    display: block;
+    overflow: visible;
+  }
+
+  .stickers__page {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .stickers__page:last-child {
+    break-after: auto;
+  }
+
+  .stickers__page--a4 .sticker {
+    outline: 0;
+  }
+}

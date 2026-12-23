@@ -1,0 +1,28 @@
+.open-job {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.open-job__item {
+  display: grid;
+  width: 100%;
+  padding: var(--space-3);
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-align: left;
+}
+
+.open-job__item:hover {
+  background: var(--color-accent-soft);
+}
+
+.open-job__name {
+  font-weight: var(--font-weight-bold);
+}
+
+.open-job__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

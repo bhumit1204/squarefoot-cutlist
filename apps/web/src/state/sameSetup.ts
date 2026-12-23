@@ -1,7 +1,7 @@
 import type { Settings } from '@squarefoot/core';
 
-/** Presets only fill in sizes, the unit is only for typing and showing them, and dates change even when a value is changed back. */
-const IGNORED = ['createdAt', 'updatedAt', 'sizePresets', 'units'];
+/** The company's details are always today's. Presets only fill in sizes, the unit is only for typing and showing them, and dates change even when a value is changed back. */
+const IGNORED = ['createdAt', 'updatedAt', 'sizePresets', 'units', 'company'];
 
 /** Whether a job made with one would come out the same with the other. */
 export function sameSetup(a: Settings, b: Settings): boolean {

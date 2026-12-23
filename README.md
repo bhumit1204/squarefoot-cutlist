@@ -1,18 +1,34 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-Phase 1 is a web demo, `apps/web`. All its screens work, and the cut list, sheet layouts and quotation or bill print on A4. The calculation library, `packages/core`, has data types, sample settings, panel and hardware formulas for three ready-made products and custom units, sunmica, cut sizes, the sheet optimizer, and costing with GST.
+The app runs on one computer in the office, and the others open it in their browser. It has three parts: `apps/web` (the screens), `apps/server` (logins, jobs, bills and the products list, kept in one database file) and `packages/core` (sizes, cut list, sheet optimizer, costing, GST and numbering).
 
 ## Setup
 
-Needs Node 22 or newer and pnpm 10.
+Needs Node 22.13 or newer and pnpm 10.
 
 ```bash
 pnpm install
-pnpm dev        # web app at http://localhost:5173
+pnpm start      # for daily use: http://localhost:8080, and its window shows the address for other computers
+pnpm dev        # for changing the app: http://localhost:5173
 pnpm test
 pnpm typecheck
-pnpm build      # client build in apps/web/dist
 ```
+
+Both use the same data. The first time, the app asks you to make the owner's login. That only works on the computer that runs it.
+
+**Used the demo before?** Its jobs are in your browser, under port 5173. Do the first start with `pnpm dev` in that same browser, and leave the box ticked that brings them along. After that, use `pnpm start`.
+
+**Other computers** need to be on the same network, and Windows may ask to allow Node.js through the firewall. Allow private networks only. On the office network the pages and passwords aren't encrypted, so use passwords you use nowhere else. To use the app over the internet, it needs a host with HTTPS first.
+
+**Data and backups** are in the `data` folder, which is never committed to git. A copy is made each day in `data/backups`, and the last 30 are kept. **My company → Download a backup** gives one to keep somewhere else. To put one back, stop the app, replace `data/squarefoot.db` with it, and delete `squarefoot.db-wal` and `squarefoot.db-shm` if they are there.
+
+**Forgot the owner's password?** Run this on the computer that runs the app, with the login name:
+
+```bash
+pnpm reset-password owner
+```
+
+`PORT` and `SQUAREFOOT_DATA` (another data folder) can be set as environment variables.
 
 `packages/core` is plain TypeScript with no React or browser code, so that Electron and React Native can use it later. Lengths are whole mm, money is whole paise, and edge band and sunmica thickness is whole microns. Sizes are shown in the unit chosen in Setup but always kept in mm.
 
@@ -34,6 +50,7 @@ The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view 
 - [x] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
 - [x] g. Quick quote: job materials, product cards, size buttons, remembered choices
 - [x] h. Client changes: units, custom units by dragging, 3D, sunmica, materials per part, drawings on the bill
+- [x] i. Server with logins, My company, products list, stickers, saved bills and quotations
 
 ## Getting around
 
@@ -42,9 +59,9 @@ The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view 
 
 ## Setup screen
 
-For the owner, so it sits apart from the steps of a job, at the bottom of the sidebar. It has the materials, prices, rules, company details and the common sizes offered on the Job screen. In the code it is `settings`.
+For the owner, so staff don't see it. It has the materials, prices, rules and the common sizes offered on the Job screen. In the code it is `settings`.
 
-Changes are saved as you type, in this browser only (`localStorage`). Another browser or computer starts with the samples, and so does this one after **Reset to samples** or clearing site data. An entry that isn't valid shows an error, and the last good value stays in use.
+Changes are saved as you type, for everyone. **Reset to samples** brings back the samples, but leaves the company details. An entry that isn't valid shows an error, and the last good value stays in use.
 
 **Measurement unit:** mm, cm, inches or feet and inches. It changes how sizes are typed and shown everywhere, also in jobs already made. Inches can be typed as `47.25` or `47 1/4`, feet as `4' 6"`. Thicknesses of boards, sunmica and edge band stay in mm.
 
@@ -67,7 +84,9 @@ A quote takes a few taps: type a name and phone number, tap a product or one of 
 - **Price:** each product shows its price before GST, for its whole quantity. Whole sheets are shared between the products, so changing one can change the price of another.
 - **New products and jobs copy the last ones:** the materials, and the sizes and options of that product type. Quantities and cut list edits are not copied.
 - Jobs and products are numbered by themselves (JOB-001, Wardrobe 1). The pencil changes a name or number.
-- **New job** keeps the job you had under **Earlier jobs**, up to 50 of them in this browser. Orders saved for the whole business come in phase 3.
+- **New job** starts one. **Open a job** finds the jobs of everyone, by number, by customer or by scanning a job sticker.
+- **From the products list**, below the four types, adds a standard product by name, code or scan. Its price stays fixed until the unit itself is changed.
+- If two people change the same job at once, the second is told so and can load the latest. Nothing is overwritten silently.
 
 **Custom unit:** drag shelves, partitions, drawers, a hanging rod, and hinged or sliding doors into the front view (`pages/job/builder`). Or tap a part, then tap its place. Shelves and partitions can be dragged, or moved with the arrow keys and taken out with Delete. Selecting an opening shows its exact sizes, number of drawers and doors, and what the door covers. Panels, joints and hardware follow from the layout (`packages/core/src/custom`), and a layout that can't be made is refused with the reason.
 
@@ -103,7 +122,8 @@ The Enter key goes to the next field, and number fields select their value, read
 - The cost breakdown is for the business and is never printed. Only the quotation or bill is.
 - Each product has a small front view on the quotation and bill.
 - A bill needs the customer's state, and asks for it if it is missing. The address can be left out.
-- The choice of quotation or bill, and of cost or sq.ft. pricing, is saved in the browser with the job.
+- The choice of quotation or bill, and of cost or sq.ft. pricing, is remembered by the browser.
+- **Save and print** or **Save quotation** keeps the document under Billing, and only then does it get a number.
 - There is no price while a panel doesn't fit on a sheet, as its board would be missing from the cost. Items priced at ₹0 give a warning.
 - The bill's number is the job number and its date is today's. It has no HSN codes, terms or bank details yet.
 - `format.ts` has the rupee format and the total in words, with tests in `apps/web/test`.
@@ -112,21 +132,26 @@ The Enter key goes to the next field, and number fields select their value, read
 
 **Print or save PDF** opens the browser's print window. The app is laid out for A4 upright. Page numbers appear in Chrome and Edge 131 or newer. Turn off the browser's own headers and footers in that window for a cleaner page.
 
-## Online demo
+## Billing screen
 
-The client build is a folder of plain files, set up for Cloudflare's free `workers.dev` hosting in `apps/web/wrangler.jsonc`. Nothing goes online until you run this, which tests, builds and uploads:
+Every saved bill and quotation, to find by number, customer, phone or job, and to open and print again.
 
-```bash
-pnpm publish-demo
-```
+- **A bill never changes** once it is saved, also when the job, customer, prices or company details do. A wrong bill is cancelled with a reason and stays in the list, so no number is missing. Then the job can get a new bill.
+- **A quotation** can be saved again after changes. It keeps its number and becomes revision 2, 3 and so on. Earlier revisions can still be opened.
+- The server works out every amount again when it saves, and gives the number: `SFI/26-27/0001`, starting again each April by the date in India.
+- **Demo and real bills:** at first all are marked DEMO, with numbers like `DEMO-SFI/26-27/0001`. Under My company, the owner switches to real bills once the GSTIN, address and HSN code are filled in. Those are tax invoices with a series of their own.
 
-The first time, it opens the browser to sign in to Cloudflare. At the end it prints the address, `https://cutlist-demo.<your-subdomain>.workers.dev`. Run it again to update the demo. Pushing to GitHub doesn't change it.
+## My company screen
 
-- **Anyone with the link can open it.** Search engines are told to leave it out. To let in only the people you choose, turn on Cloudflare Access for the Worker in the Cloudflare dashboard.
-- **Each visitor has their own copy.** Settings and jobs stay in their browser. You can't see theirs, and they can't see yours.
-- **Starting values are public.** They are samples now, so don't put real prices or customers in `sampleSettings.ts` or `sampleJob.ts` while the demo is open to everyone.
-- `apps/web/public/_headers` only allows files from the demo's own address. Add to it if the app ever loads something from another site.
-- To take it down, delete the `cutlist-demo` Worker in the dashboard.
+- **Company details:** address, GSTIN (its check digit is verified), bank details, terms, HSN code and how numbers start. A business that already made bills this year enters its next number.
+- **Users:** the owner sees everything. Staff make jobs, quotations and bills, but see no costs or margin, and can't open Setup, company details or users. The server doesn't send them the rates at all. Someone who leaves is switched off, not deleted.
+- **Products:** standard products with a code, size and price. Add them here, or from a job with **More options → Save to the products list**. Staff can see and use them.
+
+Everyone changes their own password by clicking their name in the menu.
+
+## Stickers
+
+**Stickers** on the Job screen makes one for each finished unit, with customer, job number, size and barcode. **Print stickers** under My company → Products makes them for standard products, with the price including GST. They fit A4 sheets with 10 stickers of 99.1 × 57 mm, and label printers with 100 × 50 or 75 × 50 mm labels. The barcodes are Code 128.
 
 ## Styling
 
@@ -177,6 +202,9 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Drawer boxes have sides, front and back in the carcass board and a 6 mm bottom in a groove, with 13 mm on each side for the channel. The client still has to confirm this.
 - Sliding doors overlap by 30 mm and run in front of the shelves and partitions. Drawers behind doors have their own front, inside the unit.
 - A panel added by hand for a product is part of that product's price in cost pricing.
+- Staff can make and cancel bills. The bill shows who did it and why.
+- One job has one valid bill at a time. Part bills and payments come later.
+- One HSN code is used for everything on a bill.
 
 ## Sample values to replace
 
@@ -197,4 +225,4 @@ Change these on the Setup screen. The starting values are in `packages/core/src/
 | Hinges per door | 2 up to 900 mm, 3 up to 1600, 4 up to 2100, 5 above |
 | Common sizes | Widths, heights and depths of each product (mm) |
 | Business | Labour ₹150 per sq.ft., margin 20% on cost, GST 18% |
-| Company | Demo address in Pune, demo GSTIN, state (Maharashtra, 27) |
+| Company (under My company) | Demo address in Pune, demo GSTIN, state (Maharashtra, 27), and still empty: HSN code, bank details, terms |

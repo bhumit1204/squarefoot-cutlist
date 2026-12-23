@@ -24,8 +24,10 @@ import { Lazy3D } from '../../components/view3d/Lazy3D';
 import { rupees } from '../../format';
 import { useJob } from '../../state/JobContext';
 import { newRecord } from '../../state/records';
+import { useSession } from '../../state/SessionContext';
 import { useSettings } from '../../state/SettingsContext';
 import { useUnits } from '../../state/useUnits';
+import { ProductDialog } from '../company/ProductDialog';
 import { LayoutBuilder } from './builder/LayoutBuilder';
 import { lacksMaterial, MaterialFields } from './MaterialFields';
 import './ProductCard.css';
@@ -83,6 +85,8 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
     isMissing(product.hingeId, product.handleId, ...(product.type === 'wardrobe' ? [product.options.rodId] : []));
   const [showMore, setShowMore] = useState(false);
   if (needsChoice && !showMore) setShowMore(true);
+  const { isOwner } = useSession();
+  const [saving, setSaving] = useState(false);
   const [showDepth, setShowDepth] = useState(false);
   const [view, setView] = useState<'front' | '3d'>('front');
   const [isOpen, setIsOpen] = useState(false);
@@ -185,6 +189,12 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
             <p className={`product-card__price${priceIsOld ? ' product-card__price--old' : ''}`}>
               {price === undefined ? '–' : rupees(price)} <span className="product-card__price-note">before GST</span>
             </p>
+            {product.fixedPrice && (
+              <p className="product-card__fixed">
+                Price from the products list. A change to the unit ends it.{' '}
+                <button type="button" className="product-card__depth" onClick={() => save(withoutFixedPrice(product))}>Use the calculated price</button>
+              </p>
+            )}
             <SizeChips label="Width" presets={presets.widths} {...width} />
             <SizeChips label="Height" hint={product.type === 'kitchenBase' || (product.type === 'custom' && product.options.top === 'rails') ? 'Without legs and countertop' : undefined} presets={presets.heights} {...height} />
             {showDepth || !presets.depths.includes(product.depth) ? (
@@ -242,12 +252,24 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
                 })}
                 <NumberField label="Rate (₹ per sq.ft.)" hint="For sq.ft. pricing. 0 if not used" decimals={2} min={0} max={1_00_000_00} value={product.sqftRate ?? 0} onChange={(sqftRate) => change({ sqftRate })} />
               </div>
+              {isOwner && <div className="product-card__save"><Button disabled={Boolean(problem)} onClick={() => setSaving(true)}>Save to the products list</Button></div>}
             </details>
           </div>
         </div>
       </Card>
+      {saving && (
+        <ProductDialog
+          product={{ ...product, fixedPrice: product.fixedPrice ?? Math.round((price ?? 0) / product.quantity) }}
+          onClose={() => setSaving(false)}
+        />
+      )}
     </div>
   );
+}
+
+function withoutFixedPrice(product: Product): Product {
+  const { fixedPrice: _, ...rest } = product;
+  return rest as Product;
 }
 
 function summary(product: Product, settings: Parameters<typeof buildPanels>[1]): string {

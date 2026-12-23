@@ -3,3 +3,8 @@
   flex-wrap: wrap;
   gap: var(--space-4) var(--space-6);
 }
+
+.quotation__save {
+  display: grid;
+  gap: var(--space-3);
+}

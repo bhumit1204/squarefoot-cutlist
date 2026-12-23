@@ -1,5 +1,5 @@
 import type { LengthUnit, Mm } from '@squarefoot/core';
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { formatLength, formatWithUnit, UNIT_LABEL } from '../units';
 import { useSettings } from './SettingsContext';
 
@@ -30,8 +30,12 @@ function unitsFor(unit: LengthUnit): Units {
   };
 }
 
+/** For a saved document, which keeps the unit it was made with. */
+export const UnitContext = createContext<LengthUnit | null>(null);
+
 /** Sizes in the unit chosen in Setup. It applies to every job, as it doesn't change what is made. */
 export function useUnits(): Units {
   const { units } = useSettings().settings;
-  return useMemo(() => unitsFor(units), [units]);
+  const unit = useContext(UnitContext) ?? units;
+  return useMemo(() => unitsFor(unit), [unit]);
 }

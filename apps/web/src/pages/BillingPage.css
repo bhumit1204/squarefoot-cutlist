@@ -1,0 +1,48 @@
+.billing__tools {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 600px) {
+  .billing__tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.billing__number {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.billing__date {
+  white-space: nowrap;
+}
+
+.billing__total {
+  font-variant-numeric: tabular-nums;
+}
+
+.billing__cancelled .billing__total {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.billing__sum {
+  margin-top: var(--space-3);
+  font-weight: var(--font-weight-medium);
+}
+
+.billing__more {
+  margin-top: var(--space-2);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+}

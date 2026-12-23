@@ -17,12 +17,3 @@ export function Notice({ tone, action, children }: Props) {
     </div>
   );
 }
-
-export function SaveWarning({ saved }: { saved: boolean }) {
-  if (saved) return null;
-  return (
-    <Notice tone="error">
-      This browser isn’t saving changes. They will be lost when you close the page.
-    </Notice>
-  );
-}

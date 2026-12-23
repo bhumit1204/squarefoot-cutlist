@@ -4,7 +4,7 @@ import {
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { Notice, SaveWarning } from '../components/Notice';
+import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
@@ -24,7 +24,7 @@ import './CutListPage.css';
 const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
-  const { customers, order, saved, updateOrder } = useJob();
+  const { customers, order, updateOrder } = useJob();
   const { unit } = useUnits();
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -63,7 +63,6 @@ export function CutListPage() {
           </>
         }
       />
-      <SaveWarning saved={saved} />
       <SettingsChangedNotice />
       <ProblemsNotice />
       {order.products.map((product) => {

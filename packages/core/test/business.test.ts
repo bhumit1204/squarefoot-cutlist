@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
-  code128, financialYear, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobNumberIn, nextNumber,
+  code128, financialYear, fromCatalogue, orderProblems, priceWithGst, suggestCode, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobNumberIn, nextNumber,
   optimize, orderToCut, priceJob, ratesText, sampleOrder, sampleSettings, saveProduct, stickerCode, type Order,
 } from '../src';
 
@@ -81,4 +81,46 @@ test('a price from the products list is charged as it is, until the unit changes
     saveProduct(order, { ...fixed, ...changes } as typeof fixed, newRecord).products[0]!.fixedPrice;
   expect(priceOf({ quantity: 5, name: 'Other name' })).toBe(25_000_00);
   expect(priceOf({ width: 1000 })).toBeUndefined();
+});
+
+describe('the products list', () => {
+  const product = { ...sampleOrder.products[0]!, fixedPrice: 40_000_00 };
+  const item = { id: 'c', createdAt: '', updatedAt: '', code: 'WR-1', product };
+  let n = 0;
+  const newRecord = () => ({ id: `new-${++n}`, createdAt: '', updatedAt: '' });
+
+  test('codes are free, whatever their capitals', () => {
+    const size = { type: 'wardrobe', width: 1800, height: 2100 } as const;
+    expect(suggestCode(size, [])).toBe('WR-1800-2100');
+    expect(suggestCode(size, ['wr-1800-2100', 'WR-1800-2100-2'])).toBe('WR-1800-2100-3');
+  });
+
+  test('a price with GST is in whole rupees', () => {
+    // 12,345.67 × 1.18 = 14,567.89
+    expect(priceWithGst(12_345_67, 1800)).toBe(14_568_00);
+  });
+
+  test('a copy for a job keeps the price, and gets an id of its own', () => {
+    const copy = fromCatalogue(item, sampleOrder, newRecord);
+    expect(copy.id).not.toBe(product.id);
+    expect(copy.fixedPrice).toBe(40_000_00);
+    // The job has one with this name already.
+    expect(copy.name).toBe(`${product.name} (2)`);
+    const job = saveProduct({ ...sampleOrder, products: [], panels: [] }, copy, newRecord);
+    expect(job.products[0]!.fixedPrice).toBe(40_000_00);
+    expect(orderProblems(job)).toEqual([]);
+  });
+
+  test('materials that are gone are replaced by those of the job', () => {
+    const old = { ...item, product: { ...product, carcassMaterialId: 'gone' } };
+    const copy = fromCatalogue(old, sampleOrder, newRecord);
+    expect(copy.carcassMaterialId).toBe(sampleOrder.materials.carcassMaterialId);
+    expect(copy.ownMaterials).toBeUndefined();
+  });
+
+  test('other materials are marked as its own', () => {
+    const other = sampleSettings.materials.find((m) => m.id !== product.carcassMaterialId && m.thickness === 18)!;
+    const copy = fromCatalogue({ ...item, product: { ...product, shutterMaterialId: other.id === product.shutterMaterialId ? product.carcassMaterialId : other.id } }, sampleOrder, newRecord);
+    expect(copy.ownMaterials).toBe(true);
+  });
 });

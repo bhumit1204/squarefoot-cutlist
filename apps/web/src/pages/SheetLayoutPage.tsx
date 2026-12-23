@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { sheetType, sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
 import { EmptyState } from '../components/EmptyState';
-import { Notice, SaveWarning } from '../components/Notice';
+import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
@@ -21,7 +21,7 @@ const ALL = 'all';
 const sheetCount = (n: number) => `${n} ${n === 1 ? 'sheet' : 'sheets'}`;
 
 export function SheetLayoutPage() {
-  const { customers, order, saved } = useJob();
+  const { customers, order } = useJob();
   const layout = useSheetLayout();
   const customer = customers.find((c) => c.id === order.customerId);
 
@@ -35,7 +35,6 @@ export function SheetLayoutPage() {
         </>}
         actions={layout.status === 'ready' && <PrintButton />}
       />
-      <SaveWarning saved={saved} />
       <SettingsChangedNotice />
       <ProblemsNotice />
       {layout.status === 'empty' && (

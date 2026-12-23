@@ -1,9 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Button } from '../components/Button';
-import { SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { useSettings } from '../state/SettingsContext';
-import { CompanyCard } from './settings/CompanyCard';
 import { EdgeBandsCard } from './settings/EdgeBandsCard';
 import { HardwareCard } from './settings/HardwareCard';
 import { HingesCard } from './settings/HingesCard';
@@ -15,7 +13,7 @@ import { SizePresetsCard } from './settings/SizePresetsCard';
 import { UnitsCard } from './settings/UnitsCard';
 
 export function SettingsPage() {
-  const { saved, reset } = useSettings();
+  const { reset } = useSettings();
   // A new key redraws every field, which also clears entries that weren't valid.
   const [resets, setResets] = useState(0);
 
@@ -29,10 +27,9 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Setup"
-        description="For the owner: units, materials, rates, rules and common sizes. Changes are saved as you type, in this browser only."
+        description="For the owner: units, materials, rates, rules and common sizes. Changes are saved as you type, for everyone."
         actions={<Button onClick={resetAll}>Reset to samples</Button>}
       />
-      <SaveWarning saved={saved} />
       <Fragment key={resets}>
         <UnitsCard />
         <MaterialsCard />
@@ -43,7 +40,6 @@ export function SettingsPage() {
         <RulesCard />
         <HingesCard />
         <PricingCard />
-        <CompanyCard />
       </Fragment>
     </>
   );

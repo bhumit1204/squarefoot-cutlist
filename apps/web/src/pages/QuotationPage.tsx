@@ -1,38 +1,42 @@
-import type { OptimizeResult, Order } from '@squarefoot/core';
-import { LinkButton } from '../components/Button';
+import { indianDate, type DocumentKind, type SavedDocument } from '@squarefoot/core';
+import { Button, LinkButton } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { Notice, SaveWarning } from '../components/Notice';
+import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
-import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
 import { Toggle } from '../components/Toggle';
 import { UnplacedNotice } from '../components/UnplacedNotice';
-import { rupees } from '../format';
-import { pageLink } from '../routes';
+import { documentNumber, rupees, wholeRupees } from '../format';
+import { goTo, pageLink } from '../routes';
+import { api } from '../state/api';
 import { useJob } from '../state/JobContext';
-import { priceJob } from '../state/priceJob';
+import { saveQueue } from '../state/saveQueue';
+import { useSession } from '../state/SessionContext';
+import { useSettings } from '../state/SettingsContext';
 import { useSheetLayout } from '../state/SheetLayoutContext';
+import { useAction } from '../state/useAction';
+import { latestOnly, useDocuments } from '../state/useDocuments';
+import { useJobPrice } from '../state/useJobPrice';
 import { BillDetails } from './quotation/BillDetails';
 import { BillDocument } from './quotation/BillDocument';
 import { CostCard } from './quotation/CostCard';
 import './QuotationPage.css';
 
 export function QuotationPage() {
-  const { saved } = useJob();
   const layout = useSheetLayout();
+  const { isOwner } = useSession();
 
   return (
     <>
       {/* Only the quotation or bill itself goes on paper */}
       <div className="no-print">
         <PageHeader
-          title="Quotation" description="The cost breakdown is for you. Only the document below it is printed."
-          actions={layout.status === 'ready' && layout.result.unplaced.length === 0 && <PrintButton />}
+          title="Quotation"
+          description={isOwner ? 'The cost breakdown is only for you. Save the document at the bottom to print it.' : 'Check the document, then save it to print it.'}
         />
       </div>
-      <SaveWarning saved={saved} />
       <SettingsChangedNotice />
       <ProblemsNotice />
       {layout.status === 'empty' && <EmptyState title="Nothing to price yet">Add a product on the Job screen first.</EmptyState>}
@@ -49,17 +53,19 @@ export function QuotationPage() {
             <UnplacedNotice unplaced={layout.result.unplaced} order={layout.order} />
             <EmptyState title="No price yet">Every panel must fit on a sheet first, or the price would be too low.</EmptyState>
           </>
-        ) : <Priced order={layout.order} result={layout.result} />
+        ) : <Priced />
       )}
     </>
   );
 }
 
-function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
-  const { customers, pricing, documentKind, update } = useJob();
+function Priced() {
+  const { customers, order, pricing, documentKind, update } = useJob();
+  const { settings } = useSettings();
+  const { amounts, noRate, cost, reason, old } = useJobPrice();
   const customer = customers.find((c) => c.id === order.customerId);
-  const { cost, amounts, noRate } = priceJob(order, result, customer, pricing);
-  const above = amounts && amounts.taxable - cost.cost;
+  const above = amounts && cost ? amounts.taxable - cost.cost : 0;
+  const isBill = documentKind === 'bill';
 
   return (
     <>
@@ -74,13 +80,14 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
         />
       </div>
       {!customer && <Notice tone="warning" action={<LinkButton href={pageLink('job')}>Go to Job</LinkButton>}>Choose a customer on the Job screen first.</Notice>}
-      {customer && documentKind === 'bill' && <BillDetails key={customer.id} customer={customer} />}
+      {customer && isBill && <BillDetails key={customer.id} customer={customer} />}
       {noRate.length > 0 && (
         <Notice tone="warning">
           Per sq.ft. pricing needs a rate for {noRate.map((p) => p.name).join(', ')}. Enter it on the Job screen, under More options.
         </Notice>
       )}
-      {amounts && above !== null && (
+      {!amounts && noRate.length === 0 && (reason ? <Notice tone="error">No price: {reason}.</Notice> : <p role="status">Working out the price…</p>)}
+      {amounts && cost && (
         <div className="card-grid no-print">
           <StatCard label="Your cost" icon="cost" tone="amber" value={rupees(cost.cost)} />
           <StatCard
@@ -90,8 +97,56 @@ function Priced({ order, result }: { order: Order; result: OptimizeResult }) {
           <StatCard label="Total with GST" icon="total" tone="green" value={rupees(amounts.total)} />
         </div>
       )}
-      <CostCard cost={cost} order={order} pricing={pricing} />
-      {amounts && customer && (documentKind === 'quotation' || customer.stateCode) && <BillDocument kind={documentKind} amounts={amounts} order={order} customer={customer} />}
+      {cost && <CostCard cost={cost} order={order} pricing={pricing} />}
+      {amounts && customer && (!isBill || customer.stateCode) && (
+        <>
+          <SaveDocument key={`${order.id} ${documentKind}`} kind={documentKind} ready={!old} />
+          <BillDocument
+            kind={documentKind} amounts={amounts} customer={customer} date={indianDate(new Date())} demo={settings.company.demo}
+            order={{ ...order, settingsSnapshot: { ...order.settingsSnapshot, units: settings.units } }}
+          />
+        </>
+      )}
     </>
+  );
+}
+
+/** Saves what is shown below it. The server gives it its number. */
+function SaveDocument({ kind, ready }: { kind: DocumentKind; ready: boolean }) {
+  const { order, pricing, savedVersion } = useJob();
+  const { demo } = useSettings().settings.company;
+  const { documents } = useDocuments();
+  const { busy, error, run } = useAction();
+  const earlier = latestOnly(documents ?? []).filter((d) => d.jobId === order.id && d.demo === demo && !d.cancelled);
+  const bill = earlier.find((d) => d.kind === 'bill');
+  const quotation = earlier.find((d) => d.kind === 'quotation');
+
+  if (kind === 'bill' && bill) {
+    return (
+      <Notice tone="warning" action={<LinkButton href={pageLink('billing', bill.id)}>Open the bill</LinkButton>}>
+        This job already has bill {bill.number} for {wholeRupees(bill.total)}. To make a new one, cancel that bill first.
+      </Notice>
+    );
+  }
+
+  const save = (print: boolean) => {
+    if (kind === 'bill' && !window.confirm('Make this bill? It gets the next bill number and can’t be changed afterwards, only cancelled.')) return;
+    void run(async () => {
+      if (!(await saveQueue.flush())) throw new Error('The last changes to this job aren’t saved yet. Try again in a moment.');
+      const saved = await api<SavedDocument>('POST', '/documents', { jobId: order.id, version: savedVersion(), kind, pricing });
+      goTo('billing', print ? `${saved.id}/print` : saved.id);
+    });
+  };
+  return (
+    <div className="quotation__save no-print">
+      <div className="row">
+        <Button variant="primary" disabled={busy || !ready} onClick={() => save(true)}>Save and print</Button>
+        <Button disabled={busy || !ready} onClick={() => save(false)}>{kind === 'bill' ? 'Save bill' : 'Save quotation'}</Button>
+        {kind === 'quotation' && quotation && (
+          <p>Saved before as <a href={pageLink('billing', quotation.id)}>{documentNumber(quotation)}</a>, {wholeRupees(quotation.total)}</p>
+        )}
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+    </div>
   );
 }

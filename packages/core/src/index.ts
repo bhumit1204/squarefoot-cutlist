@@ -39,3 +39,4 @@ export { gstinProblem } from './gstin';
 export { code128, type Barcode } from './code128';
 export { jobProblem, priceJob, type JobPrice } from './priceJob';
 export { stickerCode, jobNumberIn } from './stickers';
+export * from './catalogue';

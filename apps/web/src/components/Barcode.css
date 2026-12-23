@@ -1,0 +1,20 @@
+.barcode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+.barcode__bars {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: #ffffff;
+  fill: #000000;
+  print-color-adjust: exact;
+}
+
+.barcode__text {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 8pt;
+}

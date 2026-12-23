@@ -1,0 +1,9 @@
+.details__missing {
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.details__missing ul {
+  padding-left: var(--space-5);
+  list-style: disc;
+}

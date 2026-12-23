@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { indianDate } from '@squarefoot/core';
+import type { Context } from 'hono';
 import { createApp } from './app';
 import { backUp, openDb } from './db';
 import { DATA_FOLDER, dbFile, WEB_FOLDER } from './paths';
@@ -25,11 +26,14 @@ const makeBackup = () => {
 makeBackup();
 setInterval(makeBackup, HOUR_MS).unref();
 
-const addressOf = (c: Parameters<typeof getConnInfo>[0]) => getConnInfo(c).remote.address ?? '';
-const app = createApp(db, {
-  addressOf,
-  isLocal: (c) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(addressOf(c)),
-});
+const isThisComputer = (address: string) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);
+/** Vite passes requests on from this computer, and adds where they really came from at the end. */
+function addressOf(c: Context): string {
+  const direct = getConnInfo(c).remote.address ?? '';
+  const before = isThisComputer(direct) ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
+  return before ?? direct;
+}
+const app = createApp(db, { addressOf, isLocal: (c) => isThisComputer(addressOf(c)) });
 
 if (!isDev) {
   if (!existsSync(join(WEB_FOLDER, 'index.html'))) {
