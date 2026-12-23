@@ -1,5 +1,5 @@
 import {
-  SAMPLE_NOTE, defaultMaterials, pickMaterials, sameMaterials, sampleCustomers, sampleOrder, sampleSettings,
+  SAMPLE_IDS, SAMPLE_NOTE, defaultMaterials, pickMaterials, sameMaterials, sampleCustomers, sampleOrder, sampleSettings,
   type Customer, type Order, type PricingMode, type Product, type Settings,
 } from '@squarefoot/core';
 
@@ -50,6 +50,12 @@ function fillSettings(saved: Partial<Settings> | null | undefined): Settings {
     ...sampleSettings,
     ...saved,
     rules: { ...sampleSettings.rules, ...saved.rules },
+    sizePresets: { ...sampleSettings.sizePresets, ...saved.sizePresets },
+    // Colours, sunmica and sliding doors came later.
+    edgeBands: (saved.edgeBands ?? sampleSettings.edgeBands).map((band) => ({ ...band, colour: band.colour ?? '' })),
+    hardware: saved.laminates || !saved.hardware
+      ? (saved.hardware ?? sampleSettings.hardware)
+      : [...saved.hardware, ...sampleSettings.hardware.filter((h) => h.id === SAMPLE_IDS.sliding)],
     company,
   };
 }

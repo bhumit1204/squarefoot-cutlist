@@ -1,0 +1,46 @@
+.panel-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.panel-dialog__view {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: 360px auto;
+  align-self: start;
+  gap: var(--space-2);
+}
+
+.panel-dialog__caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.panel-dialog__edges {
+  gap: var(--space-3);
+}
+
+.panel-dialog__pieces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 760px) {
+  .panel-dialog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Above the fields, so that it is seen without scrolling */
+  .panel-dialog__view {
+    position: static;
+    grid-row: 1;
+    grid-template-rows: 220px auto;
+  }
+}

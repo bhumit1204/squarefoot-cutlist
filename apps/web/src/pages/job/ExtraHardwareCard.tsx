@@ -3,14 +3,15 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { DeleteButton } from '../../components/DeleteButton';
-import { NumberField } from '../../components/NumberField';
+import { LengthField, NumberField } from '../../components/NumberField';
 import { RecordSelect } from '../../components/RecordSelect';
+import { useUnits } from '../../state/useUnits';
 import { useJob } from '../../state/JobContext';
 
-const COLUMNS: Column[] = [
+const columns = (unit: string): Column[] => [
   { label: 'Item', size: 'wide' },
   { label: 'Quantity', numeric: true },
-  { label: 'Length of each (mm)', numeric: true },
+  { label: `Length of each (${unit})`, numeric: true },
   { label: 'Actions', size: 'narrow', hideLabel: true },
 ];
 
@@ -20,6 +21,7 @@ const lengthFor = (item: HardwareItem, length = 1000) =>
 
 export function ExtraHardwareCard() {
   const { order, updateOrder } = useJob();
+  const { label: unit } = useUnits();
   const { hardware } = order.settingsSnapshot;
   const uses = order.extraHardware;
   const itemOf = (id: string) => hardware.find((h) => h.id === id);
@@ -35,7 +37,7 @@ export function ExtraHardwareCard() {
   return (
     <Card title="Extra hardware" description="Anything the products don’t already include, such as drawer channels.">
       {uses.length > 0 && (
-        <DataTable caption="Extra hardware" columns={COLUMNS}>
+        <DataTable caption="Extra hardware" columns={columns(unit)}>
           {uses.map((use, i) => {
             const name = itemOf(use.hardwareId)?.name ?? 'Deleted item';
             return (
@@ -50,7 +52,7 @@ export function ExtraHardwareCard() {
                   />
                 </td>
                 <td><NumberField label={`${name}: quantity`} hideLabel min={1} max={10_000} value={use.quantity} onChange={(quantity) => replace(i, { ...use, quantity })} /></td>
-                <td>{use.length !== undefined && <NumberField label={`${name}: length of each in mm`} hideLabel min={1} max={10_000} value={use.length} onChange={(length) => replace(i, { ...use, length })} />}</td>
+                <td>{use.length !== undefined && <LengthField label={`${name}: length of each`} hideLabel min={1} max={10_000} value={use.length} onChange={(length) => replace(i, { ...use, length })} />}</td>
                 <td><DeleteButton name={`extra item ${i + 1}, ${name}`} onClick={() => save(uses.filter((_, n) => n !== i))} /></td>
               </tr>
             );

@@ -24,6 +24,7 @@ const KINDS: { value: HardwareKind; label: string }[] = [
   { value: 'handle', label: 'Handle' },
   { value: 'channel', label: 'Channel' },
   { value: 'rod', label: 'Hanging rod' },
+  { value: 'sliding', label: 'Sliding door fitting' },
   { value: 'other', label: 'Other' },
 ];
 const PRICED_PER: { value: HardwareItem['pricedPer']; label: string }[] = [
@@ -32,7 +33,7 @@ const PRICED_PER: { value: HardwareItem['pricedPer']; label: string }[] = [
 ];
 
 /** The product templates use these, so one of each must stay. */
-const NEEDED: HardwareKind[] = ['hinge', 'handle', 'rod'];
+const NEEDED: HardwareKind[] = ['hinge', 'handle', 'rod', 'channel', 'sliding'];
 /** Only these have a length, so only these can be priced per metre. */
 const HAS_LENGTH: HardwareKind[] = ['rod', 'other'];
 
@@ -47,7 +48,7 @@ export function HardwareCard() {
   return (
     <Card
       title="Hardware"
-      description="The products use hinges, handles and hanging rods. Channels and other items are added to a job by hand."
+      description="The products add hinges, handles, hanging rods, drawer channels and sliding door fittings by themselves. Other items are added to a job by hand."
       aside={<SampleBadge />}
     >
       <DataTable caption="Hardware" columns={COLUMNS}>

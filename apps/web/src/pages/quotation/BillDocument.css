@@ -104,6 +104,16 @@
   white-space: nowrap;
 }
 
+/* Always the same width, so that the names line up */
+.bill__items .bill__drawing {
+  width: 120px;
+}
+
+.bill__drawing .product-sketch {
+  margin: 0 auto;
+  print-color-adjust: exact;
+}
+
 .bill__item-name {
   display: block;
   font-weight: var(--font-weight-bold);
@@ -164,6 +174,10 @@
 }
 
 @media (max-width: 600px) {
+  .bill__items .bill__drawing {
+    width: 72px;
+  }
+
   .bill {
     min-height: 0;
     padding: var(--space-4);

@@ -1,22 +1,53 @@
 import { formatDecimal, parseDecimal } from '@squarefoot/core';
 import { useState } from 'react';
+import { useUnits } from '../state/useUnits';
+import { parseLength } from '../units';
 import { Field, type FieldProps } from './Field';
 
-interface Props extends FieldProps {
+interface ValueProps extends FieldProps {
   /** Whole number of the stored unit, such as paise. */
   value: number;
   onChange: (value: number) => void;
-  /** Decimal places between the stored and the shown unit: 2 for paise shown as rupees. */
-  decimals?: number;
   /** Limits, in the stored unit. */
   min: number;
   max: number;
   autoFocus?: boolean;
 }
 
-/** Passes on a number only when it is valid. Until then the last good value stays in use. */
-export function NumberField({ value, onChange, decimals = 0, min, max, autoFocus, ...field }: Props) {
-  const show = (n: number) => formatDecimal(n, decimals);
+interface Format {
+  show: (value: number) => string;
+  /** null if the text isn't a valid value. */
+  parse: (text: string) => number | null;
+  /** For the error message: 'a whole number'. */
+  kind: string;
+  inputMode: 'numeric' | 'decimal' | 'text';
+}
+
+/** @param decimals places between the stored and the shown unit: 2 for paise shown as rupees */
+export function NumberField({ decimals = 0, ...rest }: ValueProps & { decimals?: number }) {
+  return (
+    <ValueField
+      {...rest} show={(n) => formatDecimal(n, decimals)} parse={(text) => parseDecimal(text, decimals)}
+      kind={decimals === 0 ? 'a whole number' : 'a number'} inputMode={decimals === 0 ? 'numeric' : 'decimal'}
+    />
+  );
+}
+
+const EXAMPLES = { mm: 'a whole number', cm: 'a number', inch: 'inches, such as 47.25 or 47 1/4,', feet: `a size such as 4' 6"` };
+
+/** A size in mm, typed and shown in the unit chosen in Setup. The unit is added to the label. */
+export function LengthField({ label, ...rest }: ValueProps) {
+  const { unit, label: unitLabel, size } = useUnits();
+  return (
+    <ValueField
+      key={unit} {...rest} label={`${label} (${unitLabel})`} show={size} parse={(text) => parseLength(text, unit)}
+      kind={EXAMPLES[unit]} inputMode={({ mm: 'numeric', cm: 'decimal', inch: 'text', feet: 'text' } as const)[unit]}
+    />
+  );
+}
+
+/** Passes on a value only when it is valid. Until then the last good one stays in use. */
+function ValueField({ value, onChange, min, max, autoFocus, show, parse, kind, inputMode, ...field }: ValueProps & Format) {
   const [text, setText] = useState(() => show(value));
   const [lastValue, setLastValue] = useState(value);
 
@@ -27,14 +58,13 @@ export function NumberField({ value, onChange, decimals = 0, min, max, autoFocus
   }
 
   const read = (input: string) => {
-    const number = parseDecimal(input, decimals);
+    const number = parse(input);
     return number !== null && number >= min && number <= max ? number : null;
   };
 
   let error: string | null = null;
   if (read(text) === null) {
-    const kind = decimals === 0 ? 'whole number' : 'number';
-    error = `Enter a ${kind} from ${show(min)} to ${show(max)}.`;
+    error = `Enter ${kind} from ${show(min)} to ${show(max)}.`;
     if (value >= min && value <= max) error += ` Still using ${show(value)}.`;
   }
 
@@ -45,7 +75,7 @@ export function NumberField({ value, onChange, decimals = 0, min, max, autoFocus
           {...control}
           className={`${control.className} field__control--number`}
           type="text"
-          inputMode={decimals === 0 ? 'numeric' : 'decimal'}
+          inputMode={inputMode}
           autoComplete="off"
           autoFocus={autoFocus}
           // Ready to type over

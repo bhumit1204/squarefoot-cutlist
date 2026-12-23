@@ -11,7 +11,7 @@ const count = (items: { quantity: number }[]) => String(items.reduce((sum, item)
 /** The job in four figures, always in view at the bottom of the screen. */
 export function SummaryBar({ current }: { current: PageId }) {
   const { order } = useJob();
-  const { sheets, amounts, reason, old } = useJobPrice();
+  const { sheets, laminateSheets, amounts, reason, old } = useJobPrice();
   const blank = order.products.length > 0 && old ? '…' : '–';
 
   return (
@@ -20,7 +20,7 @@ export function SummaryBar({ current }: { current: PageId }) {
         <dl className="summary-bar__figures">
           <Figure label="Products" value={count(order.products)} />
           <Figure label="Panels" value={count(order.panels)} />
-          <Figure label="Sheets" value={sheets === null ? blank : String(sheets)} old={old} />
+          <Figure label="Sheets" value={sheets === null ? blank : `${sheets}${laminateSheets > 0 ? ` + ${laminateSheets} sunmica` : ''}`} old={old} />
           <Figure label="Total with GST" value={amounts ? wholeRupees(amounts.total) : blank} note={reason} old={old} main />
         </dl>
         {/* A quote needs nothing from the steps in between */}

@@ -2,7 +2,7 @@ import type { BackMethod, CuttingRules } from '@squarefoot/core';
 import { SampleBadge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { Checkbox } from '../../components/Checkbox';
-import { NumberField } from '../../components/NumberField';
+import { LengthField } from '../../components/NumberField';
 import { SelectField } from '../../components/SelectField';
 import { useSettings } from '../../state/SettingsContext';
 import { SMALL_GAP } from './limits';
@@ -24,8 +24,8 @@ export function RulesCard() {
   const change = (changes: Partial<CuttingRules>) => update({ rules: { ...rules, ...changes } });
 
   const mm = (rule: NumberRule, label: string, hint: string, limits = SMALL_GAP) => (
-    <NumberField
-      label={`${label} (mm)`} hint={hint} {...limits}
+    <LengthField
+      label={label} hint={hint} {...limits}
       value={rules[rule]} onChange={(value) => change({ [rule]: value })}
     />
   );
@@ -38,8 +38,14 @@ export function RulesCard() {
           {mm('edgeTrim', 'Sheet edge trim', 'Taken off each side of a new sheet')}
           {mm('minOffcutLength', 'Smallest offcut length', 'Smaller leftovers count as waste', { min: 1, max: 10_000 })}
           {mm('minOffcutWidth', 'Smallest offcut width', 'Smaller leftovers count as waste', { min: 1, max: 10_000 })}
+          {mm('laminateAllowance', 'Extra on sunmica', 'Added to each piece, to trim after gluing', { min: 0, max: 50 })}
         </div>
         <div className="row">
+          <Checkbox
+            label="Count sunmica in the thickness of the boards"
+            checked={rules.allowForLaminate}
+            onChange={(allowForLaminate) => change({ allowForLaminate })}
+          />
           <Checkbox
             label="Take the edge band thickness off the cut size"
             checked={rules.deductEdgeBand}
@@ -57,8 +63,24 @@ export function RulesCard() {
           {mm('doorGap', 'Door gap', 'Around and between doors', { min: 0, max: 20 })}
           {mm('shelfClearance', 'Shelf clearance', 'Taken off the shelf width in total', { min: 0, max: 20 })}
           {mm('shelfSetback', 'Shelf setback', 'From the front of the carcass')}
-          {mm('plinthHeight', 'Plinth height', 'Wardrobe. 0 for no plinth', { min: 0, max: 300 })}
-          {mm('railWidth', 'Top rail width', 'Kitchen base cabinet', { min: 20, max: 300 })}
+          {mm('plinthHeight', 'Plinth height', '0 for no plinth', { min: 0, max: 300 })}
+          {mm('railWidth', 'Top rail width', 'In place of a top panel', { min: 20, max: 300 })}
+        </div>
+      </Card>
+      <Card title="Drawers" description="The box is made of carcass board, with the back board as its bottom." aside={<SampleBadge />}>
+        <div className="form-grid">
+          {mm('drawerSideGap', 'Channel space', 'On each side of the box', { min: 0, max: 50 })}
+          {mm('drawerHeightGap', 'Height clearance', 'How much lower the box is than its opening', { min: 0, max: 200 })}
+          {mm('drawerRearGap', 'Space at the rear', 'Least space behind the box')}
+          {mm('drawerDepthStep', 'Channel lengths go up by', 'Boxes are made to fit them', { min: 1, max: 200 })}
+          {mm('drawerGrooveDepth', 'Bottom groove depth', 'Into all four sides of the box', { min: 0, max: 15 })}
+        </div>
+      </Card>
+      <Card title="Sliding doors" description="They run in tracks between the sides." aside={<SampleBadge />}>
+        <div className="form-grid">
+          {mm('slidingOverlap', 'Overlap', 'Where two doors meet', { min: 0, max: 200 })}
+          {mm('slidingHeightGap', 'Height clearance', 'For the tracks and rollers', { min: 0, max: 200 })}
+          {mm('slidingDepth', 'Track depth', 'Taken off the depth inside', { min: 20, max: 200 })}
         </div>
       </Card>
       <Card title="Back panel" aside={<SampleBadge />}>

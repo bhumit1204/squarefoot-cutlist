@@ -1,7 +1,9 @@
-import type { Order, SheetLayout, SheetMaterial, SheetRect } from '@squarefoot/core';
-import { useId, useState } from 'react';
+import type { Order, SheetLayout, SheetRect, SheetType } from '@squarefoot/core';
+import { useId, useState, type PointerEvent } from 'react';
+import { useUnits, type Units } from '../../state/useUnits';
 import { productColour } from '../../components/productColour';
 import './SheetDrawing.css';
+import type { SheetFocus } from './usedIn';
 
 /** Text sizes are in mm on the sheet, as the drawing is scaled to fit the screen or paper. */
 const LARGEST_TEXT = 46;
@@ -18,13 +20,12 @@ interface Piece {
   /** Not set for offcuts. */
   product?: string;
   colour?: string;
+  /** The placement on this sheet. */
+  placement?: number;
 }
 
-const sizeText = ({ length, width }: SheetRect) => `${length} × ${width}`;
-
 /** The most detailed label that is still readable, or else the one that can be largest. */
-function chooseLabel({ rect, name, product }: Piece, along: number, across: number) {
-  const size = sizeText(rect);
+function chooseLabel({ name, product }: Piece, size: string, along: number, across: number) {
   const options = [[name, size], [`${name}, ${size}`]];
   if (product) options.unshift([name, size, product]);
   const fitted = options.map((lines) => {
@@ -34,13 +35,13 @@ function chooseLabel({ rect, name, product }: Piece, along: number, across: numb
   return fitted.find((o) => o.text >= READABLE_TEXT) ?? fitted.reduce((a, b) => (b.text > a.text ? b : a));
 }
 
-function Label({ piece }: { piece: Piece }) {
+function Label({ piece, size }: { piece: Piece; size: string }) {
   const { rect } = piece;
   // Tall, narrow pieces have their label turned.
   const turned = rect.width > rect.length;
   const along = Math.max(rect.length, rect.width) - 2 * INSET;
   const across = Math.min(rect.length, rect.width) - 2 * INSET;
-  const { lines, text } = chooseLabel(piece, along, across);
+  const { lines, text } = chooseLabel(piece, size, along, across);
   const middle = `translate(${rect.x + rect.length / 2} ${rect.y + rect.width / 2})`;
 
   return (
@@ -59,25 +60,37 @@ function Label({ piece }: { piece: Piece }) {
 
 interface Props {
   sheet: SheetLayout;
-  material: SheetMaterial;
+  material: SheetType;
   order: Order;
+  focus: SheetFocus | null;
+  /** The pointer is on a piece, or on the sheet between them. */
+  onFocus: (focus: SheetFocus) => void;
 }
 
+/** Only for a mouse. After a tap, the piece stays shown until another one is tapped. */
+const mouse = (enter: () => void, leave: () => void) => ({
+  onPointerEnter: (event: PointerEvent) => event.pointerType === 'mouse' && enter(),
+  onPointerLeave: (event: PointerEvent) => event.pointerType === 'mouse' && leave(),
+});
+
 /** One sheet to scale, with its length across the screen. */
-export function SheetDrawing({ sheet, material, order }: Props) {
+export function SheetDrawing({ sheet, material, order, focus, onFocus }: Props) {
+  const units: Units = useUnits();
+  const sizeText = ({ length, width }: SheetRect) => units.sizes(length, width);
   const hatch = useId();
   const [hovered, setHovered] = useState<number | null>(null);
   const { sheetLength, sheetWidth } = material;
 
   const pieces: Piece[] = [
     ...sheet.offcuts.map((rect) => ({ rect, name: 'Offcut' })),
-    ...sheet.placements.map((rect) => {
+    ...sheet.placements.map((rect, placement) => {
       const panel = order.panels.find((p) => p.id === rect.panelId)!;
       return {
         rect,
-        name: panel.name,
-        product: order.products.find((p) => p.id === panel.productId)?.name ?? 'Added by hand',
-        colour: productColour(order, panel.productId),
+        placement,
+        name: rect.face ? `${panel.name}, ${rect.face} side` : panel.name,
+        product: order.products.find((p) => p.id === (panel.productId ?? panel.belongsTo?.productId))?.name ?? 'Added by hand',
+        colour: productColour(order, panel.productId ?? panel.belongsTo?.productId ?? null),
       };
     }),
   ];
@@ -85,11 +98,20 @@ export function SheetDrawing({ sheet, material, order }: Props) {
   // Kept away from the sides, so that the box stays on the screen.
   const shownAt = shown && Math.min(85, Math.max(15, ((shown.rect.x + shown.rect.length / 2) / sheetLength) * 100));
 
+  const show = (index: number | null) => {
+    setHovered(index);
+    const placement = index === null ? undefined : pieces[index]!.placement;
+    onFocus({ materialId: sheet.materialId, sheetNumber: sheet.sheetNumber, placement: placement ?? null });
+  };
+  const isFocused = (piece: Piece) =>
+    focus?.materialId === sheet.materialId && focus.sheetNumber === sheet.sheetNumber &&
+    piece.placement !== undefined && focus.placement === piece.placement;
+
   return (
-    <div className="sheet-drawing">
+    <div className="sheet-drawing" {...mouse(() => show(null), () => setHovered(null))}>
       <svg
-        className="sheet-drawing__sheet" viewBox={`0 0 ${sheetLength} ${sheetWidth}`} role="img"
-        aria-label={`Sheet ${sheet.sheetNumber}: ${pieces.map((p) => `${p.name}${p.product ? `, ${p.product},` : ''} ${sizeText(p.rect)}`).join('; ')}`}
+        className="sheet-drawing__sheet" viewBox={`0 0 ${sheetLength} ${sheetWidth}`} role="group"
+        aria-label={`Sheet ${sheet.sheetNumber}`}
       >
         <pattern id={hatch} width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect className="sheet-drawing__hatch-back" width="28" height="28" />
@@ -99,15 +121,19 @@ export function SheetDrawing({ sheet, material, order }: Props) {
         {pieces.map((piece, i) => (
           <g
             key={i}
-            className={`sheet-drawing__piece ${piece.colour ? `sheet-drawing__piece--panel ${piece.colour}` : 'sheet-drawing__piece--offcut'}`}
-            onMouseEnter={() => setHovered(i)}
-            onMouseLeave={() => setHovered(null)}
+            role="img" aria-label={[piece.name, piece.product, sizeText(piece.rect)].filter(Boolean).join(', ')}
+            tabIndex={piece.placement === undefined ? undefined : 0}
+            className={`sheet-drawing__piece${isFocused(piece) ? ' sheet-drawing__piece--focused' : ''} ${piece.colour ? `sheet-drawing__piece--panel ${piece.colour}` : 'sheet-drawing__piece--offcut'}`}
+            {...mouse(() => show(i), () => show(null))}
+            onClick={() => show(i)}
+            onFocus={() => show(i)}
+            onBlur={() => setHovered(null)}
           >
             <rect
               x={piece.rect.x} y={piece.rect.y} width={piece.rect.length} height={piece.rect.width}
               fill={piece.colour ? undefined : `url(#${hatch})`}
             />
-            <Label piece={piece} />
+            <Label piece={piece} size={sizeText(piece.rect)} />
           </g>
         ))}
       </svg>
@@ -115,7 +141,7 @@ export function SheetDrawing({ sheet, material, order }: Props) {
         <div className="sheet-drawing__tooltip no-print" style={{ left: `${shownAt}%`, top: `${(shown.rect.y / sheetWidth) * 100}%` }}>
           <strong>{shown.name}</strong>
           {shown.product && <span>{shown.product}</span>}
-          <span>{sizeText(shown.rect)} mm</span>
+          <span>{units.sizesWithUnit(shown.rect.length, shown.rect.width)}</span>
         </div>
       )}
     </div>

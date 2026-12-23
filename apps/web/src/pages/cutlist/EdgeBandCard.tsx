@@ -5,6 +5,7 @@ import { useJob } from '../../state/JobContext';
 
 const COLUMNS: Column[] = [
   { label: 'Edge band', size: 'wide' },
+  { label: 'Colour or finish' },
   { label: 'Thickness (mm)', numeric: true },
   { label: 'Total length (m)', numeric: true },
 ];
@@ -22,6 +23,7 @@ export function EdgeBandCard({ panels }: { panels: Panel[] }) {
           return (
             <tr key={edgeBandId}>
               <td>{band?.name ?? 'No longer in Setup'}</td>
+              <td>{band?.colour || '–'}</td>
               <td className="data-table__cell--numeric">{band ? formatDecimal(band.thickness, 3) : '?'}</td>
               <td className="data-table__cell--numeric">{(length / 1000).toFixed(2)}</td>
             </tr>

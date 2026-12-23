@@ -1,8 +1,9 @@
 import {
   buildPanels, clearPanelEdits, formatDecimal, hasSplitBack, productProblem, removeProduct, saveProduct,
-  setOwnMaterials, sqftHundredths, withWidth, type Paise, type PanelEdit, type Product, type UnplacedPanel,
+  setOwnMaterials, sqftHundredths, toCustom, withWidth, type CustomProduct, type Paise, type PanelEdit, type Product,
+  type UnplacedPanel, type Wardrobe,
 } from '@squarefoot/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -13,14 +14,19 @@ import { Notice } from '../../components/Notice';
 import { NumberField } from '../../components/NumberField';
 import { productColour } from '../../components/productColour';
 import { RecordSelect } from '../../components/RecordSelect';
+import { SelectField } from '../../components/SelectField';
 import { SizeChips } from '../../components/SizeChips';
 import { Stepper } from '../../components/Stepper';
 import { Switch } from '../../components/Switch';
 import { TextField } from '../../components/TextField';
+import { Toggle } from '../../components/Toggle';
+import { Lazy3D } from '../../components/view3d/Lazy3D';
 import { rupees } from '../../format';
 import { useJob } from '../../state/JobContext';
 import { newRecord } from '../../state/records';
 import { useSettings } from '../../state/SettingsContext';
+import { useUnits } from '../../state/useUnits';
+import { LayoutBuilder } from './builder/LayoutBuilder';
 import { lacksMaterial, MaterialFields } from './MaterialFields';
 import './ProductCard.css';
 import { EditableSketch } from './ProductSketch';
@@ -29,6 +35,27 @@ const WIDTH = { min: 200, max: 6000 };
 const HEIGHT = { min: 100, max: 4000 };
 const DEPTH = { min: 100, max: 1500 };
 const SHELVES = { min: 0, max: 20 };
+const TOPS: { value: CustomProduct['options']['top']; label: string }[] = [
+  { value: 'between', label: 'Between the sides' },
+  { value: 'over', label: 'Over the sides' },
+  { value: 'rails', label: 'Rails for a countertop' },
+];
+type ShelvesOn = NonNullable<Wardrobe['options']['shelvesOn']>;
+const BAYS: { value: ShelvesOn; label: string }[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'middle', label: 'Middle' },
+  { value: 'right', label: 'Right' },
+];
+
+const FITTINGS = [
+  { key: 'rodId', kind: 'rod', label: 'Hanging rod' },
+  { key: 'channelId', kind: 'channel', label: 'Drawer channel' },
+  { key: 'slidingId', kind: 'sliding', label: 'Sliding door fitting' },
+] as const;
+
+/** The middle is only there with 3 doors. */
+const shelvesOn = ({ options }: Wardrobe): ShelvesOn =>
+  options.shelvesOn === 'middle' && options.doors !== 3 ? 'right' : (options.shelvesOn ?? 'right');
 
 interface Props {
   product: Product;
@@ -57,6 +84,10 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
   const [showMore, setShowMore] = useState(false);
   if (needsChoice && !showMore) setShowMore(true);
   const [showDepth, setShowDepth] = useState(false);
+  const [view, setView] = useState<'front' | '3d'>('front');
+  const [isOpen, setIsOpen] = useState(false);
+  const units = useUnits();
+  const shownIn3D = useMemo(() => [product], [product]);
 
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -70,6 +101,14 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
     save({ ...product, ...changes } as Product);
   const remove = () => {
     if (window.confirm(`Delete ${product.name} from the job?`)) updateOrder(removeProduct(order, product.id));
+  };
+
+  const editLayout = () => {
+    if (product.type === 'custom') return;
+    const lost = Object.keys(product.panelEdits ?? {}).some((key) => !(key === 'back' && backIsSplit));
+    const question = `Turn ${product.name} into a custom unit? You can then drag its shelves, partitions, doors and drawers.` +
+      (lost ? ' Changes made in the cut list to its inside parts and doors are undone.' : '');
+    if (window.confirm(question)) save(toCustom(product, settings, newRecord));
   };
 
   // Sizes and quantities typed in the cut list stay as they are when the product changes.
@@ -110,8 +149,8 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
         {unplaced.length > 0 && (
           <div className="product-card__notice">
             <Notice tone="error">
-              {unplaced.map(({ panelId, reason }) => (
-                <p key={panelId}>{order.panels.find((p) => p.id === panelId)?.name}: {reason}.</p>
+              {unplaced.map(({ panelId, face, reason }) => (
+                <p key={`${panelId} ${face}`}>{order.panels.find((p) => p.id === panelId)?.name}{face && ', sunmica'}: {units.convert(reason)}.</p>
               ))}
             </Notice>
           </div>
@@ -123,18 +162,35 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
             </Notice>
           </div>
         )}
-        <div className="product-card__layout">
-          <EditableSketch product={product} settings={settings} colour={productColour(order, product.id)} width={width} height={height} />
+        <div className={`product-card__layout${product.type === 'custom' ? ' product-card__layout--custom' : ''}`}>
+          <div className="product-card__view">
+            <div className="product-card__view-options">
+              <Toggle label="View" value={view} options={[{ value: 'front', label: 'Front' }, { value: '3d', label: '3D' }]} onChange={setView} />
+              {view === '3d' && <Switch label="Open doors and drawers" checked={isOpen} onChange={setIsOpen} />}
+            </div>
+            {view === '3d' ? (
+              <div className="product-card__3d">
+                <Lazy3D products={shownIn3D} settings={settings} open={isOpen} label={`${product.name} in 3D`} />
+              </div>
+            ) : product.type === 'custom' ? (
+              <LayoutBuilder product={product} settings={settings} colour={productColour(order, product.id)} onChange={save} />
+            ) : (
+              <>
+                <EditableSketch product={product} settings={settings} colour={productColour(order, product.id)} width={width} height={height} />
+                <div className="product-card__edit-layout"><Button onClick={editLayout}>Change layout by dragging</Button></div>
+              </>
+            )}
+          </div>
           <div className="product-card__choices">
             <p className={`product-card__price${priceIsOld ? ' product-card__price--old' : ''}`}>
               {price === undefined ? '–' : rupees(price)} <span className="product-card__price-note">before GST</span>
             </p>
             <SizeChips label="Width" presets={presets.widths} {...width} />
-            <SizeChips label="Height" hint={product.type === 'kitchenBase' ? 'Without legs and countertop' : undefined} presets={presets.heights} {...height} />
+            <SizeChips label="Height" hint={product.type === 'kitchenBase' || (product.type === 'custom' && product.options.top === 'rails') ? 'Without legs and countertop' : undefined} presets={presets.heights} {...height} />
             {showDepth || !presets.depths.includes(product.depth) ? (
               <SizeChips label="Depth" hint="Including the shutter" presets={presets.depths} {...DEPTH} value={product.depth} onChange={(depth) => change({ depth })} />
             ) : (
-              <button type="button" className="product-card__depth" onClick={() => setShowDepth(true)}>Depth {product.depth} mm. Change</button>
+              <button type="button" className="product-card__depth" onClick={() => setShowDepth(true)}>Depth {units.withUnit(product.depth)}. Change</button>
             )}
             <div className="product-card__steppers">
               <Stepper label="Quantity" min={1} max={500} typed value={product.quantity} onChange={(quantity) => change({ quantity })} />
@@ -142,6 +198,21 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
                 <Stepper label="Doors" min={2} max={4} value={product.options.doors ?? 2} onChange={(n) => save({ ...product, options: { ...product.options, doors: n === 2 || n === 3 ? n : 4 } })} />
               )}
               {product.type === 'wardrobe' && shelves(product.options.shelves, (n) => save({ ...product, options: { ...product.options, shelves: n } }))}
+              {product.type === 'wardrobe' && (
+                <Toggle
+                  label="Shelves on the" value={shelvesOn(product)} options={product.options.doors === 3 ? BAYS : BAYS.filter((b) => b.value !== 'middle')}
+                  onChange={(side) => save({ ...product, options: { ...product.options, shelvesOn: side } })}
+                />
+              )}
+              {product.type === 'custom' && (
+                <SelectField
+                  label="Top" value={product.options.top} options={TOPS}
+                  onChange={(top) => save({ ...product, options: { ...product.options, top } })}
+                />
+              )}
+              {product.type === 'custom' && (
+                <Switch label="Plinth" checked={product.options.plinth} onChange={(plinth) => save({ ...product, options: { ...product.options, plinth } })} />
+              )}
               {product.type === 'kitchenBase' && (
                 <>
                   <Stepper label="Doors" min={1} max={2} value={product.options.doors} onChange={(n) => save({ ...product, options: { ...product.options, doors: n === 1 ? 1 : 2 } })} />
@@ -156,13 +227,19 @@ export function ProductCard({ product, isNew, price, priceIsOld, unplaced }: Pro
                 label="Use different materials" checked={product.ownMaterials ?? false}
                 onChange={(own) => updateOrder(setOwnMaterials(order, product, own, newRecord))}
               />
+              {product.ownMaterials && <div className="stack product-card__materials"><MaterialFields value={product} settings={settings} onChange={change} /></div>}
               <div className="form-grid">
-                {product.ownMaterials && <MaterialFields value={product} settings={settings} onChange={change} />}
                 <RecordSelect label="Hinge" records={hardware.filter((h) => h.kind === 'hinge')} value={product.hingeId} onChange={(hingeId) => change({ hingeId })} />
                 <RecordSelect label="Handle" records={hardware.filter((h) => h.kind === 'handle')} value={product.handleId} onChange={(handleId) => change({ handleId })} />
                 {product.type === 'wardrobe' && (
                   <RecordSelect label="Hanging rod" records={hardware.filter((h) => h.kind === 'rod')} value={product.options.rodId} onChange={(rodId) => save({ ...product, options: { ...product.options, rodId } })} />
                 )}
+                {product.type === 'custom' && FITTINGS.map(({ key, kind, label }) => {
+                  const records = hardware.filter((h) => h.kind === kind);
+                  return records.length > 0 && (
+                    <RecordSelect key={key} label={label} records={records} value={product.options[key]} onChange={(id) => save({ ...product, options: { ...product.options, [key]: id } })} />
+                  );
+                })}
                 <NumberField label="Rate (₹ per sq.ft.)" hint="For sq.ft. pricing. 0 if not used" decimals={2} min={0} max={1_00_000_00} value={product.sqftRate ?? 0} onChange={(sqftRate) => change({ sqftRate })} />
               </div>
             </details>

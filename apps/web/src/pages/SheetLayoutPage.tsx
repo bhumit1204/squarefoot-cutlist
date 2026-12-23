@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
+import { useCallback, useState } from 'react';
+import { sheetType, sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
 import { EmptyState } from '../components/EmptyState';
 import { Notice, SaveWarning } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
@@ -13,6 +13,8 @@ import { useJob } from '../state/JobContext';
 import { useSheetLayout } from '../state/SheetLayoutContext';
 import { MaterialSheets } from './sheets/MaterialSheets';
 import { ProductLegend } from './sheets/ProductLegend';
+import { UsedInPanel } from './sheets/UsedInPanel';
+import type { SheetFocus } from './sheets/usedIn';
 import './SheetLayoutPage.css';
 
 const ALL = 'all';
@@ -27,7 +29,10 @@ export function SheetLayoutPage() {
     <>
       <PageHeader
         title="Sheet layout"
-        description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. Drawn with cut sizes in mm.`}
+        description={<>
+          Job {order.number}{customer && `, ${customer.name}`}. Drawn with cut sizes.
+          <span className="no-print"> Point at a piece, or tap it, to see where it is used.</span>
+        </>}
         actions={layout.status === 'ready' && <PrintButton />}
       />
       <SaveWarning saved={saved} />
@@ -51,13 +56,15 @@ export function SheetLayoutPage() {
 }
 
 function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
-  const { materials } = order.settingsSnapshot;
-  const all = sheetUsage(result.sheets, materials);
+  const { materials, laminates } = order.settingsSnapshot;
+  const find = (id: string) => sheetType(id, order.settingsSnapshot)!;
+  const boards = sheetUsage(result.sheets.filter((s) => materials.some((m) => m.id === s.materialId)), materials);
+  const sunmica = sheetUsage(result.sheets.filter((s) => laminates.some((l) => l.id === s.materialId)), laminates);
   const used = result.perMaterial.filter((usage) => usage.sheets > 0);
   const tabs = used.map((usage) => {
-    const { name, colour } = materials.find((m) => m.id === usage.materialId)!;
+    const { name, colour } = find(usage.materialId);
     // The colour is only needed to tell apart two materials with the same name.
-    const sameName = used.filter((u) => materials.find((m) => m.id === u.materialId)!.name === name);
+    const sameName = used.filter((u) => find(u.materialId).name === name);
     return {
       id: usage.materialId,
       label: sameName.length > 1 && colour ? `${name}, ${colour}` : name,
@@ -69,12 +76,20 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
   const selected = chosen === ALL || tabs.some((t) => t.id === chosen) ? chosen! : (tabs[0]?.id ?? ALL);
   const shown = selected === ALL ? used : used.filter((usage) => usage.materialId === selected);
 
+  const [focus, setFocus] = useState<SheetFocus | null>(null);
+  const changeFocus = useCallback((next: SheetFocus) =>
+    setFocus((now) => (now && JSON.stringify(now) === JSON.stringify(next) ? now : next)), []);
+  // Until something is pointed at, and after changing to another material: its first sheet.
+  const first = shown[0] && { materialId: shown[0].materialId, sheetNumber: 1, placement: null };
+  const shownFocus = shown.some((usage) => usage.materialId === focus?.materialId) ? focus : (first ?? null);
+
   return (
     <>
       <UnplacedNotice unplaced={result.unplaced} order={order} />
       <div className="sheet-layout__summary">
         <p>
-          <strong>{sheetCount(all.sheets)} in total</strong>, {percent(all.wastage)} wastage.
+          <strong>{sheetCount(boards.sheets)} in total</strong>, {percent(boards.wastage)} wastage.
+          {sunmica.sheets > 0 && <> And <strong>{sheetCount(sunmica.sheets)} of sunmica</strong>, {percent(sunmica.wastage)} wastage.</>}
           {shown.length < used.length && (
             <span className="print-only"> This printout shows only {tabs.find((t) => t.id === selected)!.label}.</span>
           )}
@@ -86,12 +101,17 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
           label="Material" selected={selected} onSelect={setChosen}
           tabs={used.length > 1 ? [...tabs, { id: ALL, label: 'Show all', note: 'to print everything' }] : tabs}
         >
-          {shown.map((usage) => (
-            <MaterialSheets
-              key={usage.materialId} usage={usage} order={order}
-              sheets={result.sheets.filter((s) => s.materialId === usage.materialId)}
-            />
-          ))}
+          <div className="sheet-layout__columns">
+            <UsedInPanel result={result} order={order} focus={shownFocus} />
+            <div className="stack">
+              {shown.map((usage) => (
+                <MaterialSheets
+                  key={usage.materialId} usage={usage} order={order} focus={shownFocus} onFocus={changeFocus}
+                  sheets={result.sheets.filter((s) => s.materialId === usage.materialId)}
+                />
+              ))}
+            </div>
+          </div>
         </Tabs>
       )}
     </>

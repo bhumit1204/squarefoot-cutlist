@@ -1,0 +1,50 @@
+.used-in {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.used-in__text {
+  /* Two lines of text, so that the picture doesn't jump */
+  min-height: 66px;
+}
+
+.used-in__place {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.used-in__view {
+  height: 320px;
+}
+
+.used-in__none {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* In one column it stays above the sheets, small enough to leave room for them */
+@media (max-width: 1100px) {
+  .used-in {
+    z-index: 2;
+    top: var(--space-2);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    padding: var(--space-3);
+  }
+
+  .used-in__view {
+    height: 200px;
+  }
+}

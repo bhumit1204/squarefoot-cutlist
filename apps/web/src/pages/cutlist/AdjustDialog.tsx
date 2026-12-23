@@ -2,7 +2,7 @@ import { setSizeAdjustment, sizeAdjustmentFor, type Panel } from '@squarefoot/co
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { NumberField } from '../../components/NumberField';
+import { LengthField } from '../../components/NumberField';
 import { RecordSelect } from '../../components/RecordSelect';
 import { useJob } from '../../state/JobContext';
 
@@ -38,8 +38,8 @@ export function AdjustDialog({ groups, onClose }: {
       <RecordSelect label="Material" hint={`${count} panels in this job`} records={materials} value={materialId} onChange={setMaterialId} />
       {/* The key empties half-typed numbers when another material is chosen */}
       <div className="form-grid" key={materialId}>
-        <NumberField label="Length (± mm)" hint="Such as -2 to make all 2 mm shorter" {...LIMITS} value={adjust.length} onChange={(length) => change({ length })} />
-        <NumberField label="Width (± mm)" hint="0 for no change" {...LIMITS} value={adjust.width} onChange={(width) => change({ width })} />
+        <LengthField label="Add to length" hint="With a minus to make all shorter" {...LIMITS} value={adjust.length} onChange={(length) => change({ length })} />
+        <LengthField label="Add to width" hint="0 for no change" {...LIMITS} value={adjust.width} onChange={(width) => change({ width })} />
       </div>
     </Dialog>
   );

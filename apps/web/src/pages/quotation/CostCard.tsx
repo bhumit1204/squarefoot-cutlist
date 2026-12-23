@@ -15,16 +15,20 @@ const metres = (mm: number) => `${(mm / 1000).toFixed(2)} m`;
 
 /** What the job costs to make. Never printed, as it shows the margin. */
 export function CostCard({ cost, order, pricing }: { cost: CostBreakdown; order: Order; pricing: PricingMode }) {
-  const { materials, edgeBands, hardware, margin } = order.settingsSnapshot;
-  const nameOf = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? '?';
+  const { materials, laminates, edgeBands, hardware, margin } = order.settingsSnapshot;
+  const nameOf = (list: { id: string; name: string; colour?: string }[], id: string) => {
+    const item = list.find((x) => x.id === id);
+    return item ? [item.name, item.colour].filter(Boolean).join(', ') : '?';
+  };
+
+  const sheetsOf = (list: { id: string; name: string; colour: string }[]) =>
+    cost.sheets.filter((s) => list.some((x) => x.id === s.materialId)).map((s) => ({
+      name: nameOf(list, s.materialId), quantity: `${s.sheets} ${s.sheets === 1 ? 'sheet' : 'sheets'}`, amount: s.amount,
+    }));
 
   const groups = [
-    {
-      title: 'Sheets',
-      lines: cost.sheets.map((s) => ({
-        name: nameOf(materials, s.materialId), quantity: `${s.sheets} ${s.sheets === 1 ? 'sheet' : 'sheets'}`, amount: s.amount,
-      })),
-    },
+    { title: 'Sheets', lines: sheetsOf(materials) },
+    { title: 'Sunmica', lines: sheetsOf(laminates) },
     {
       title: 'Edge band',
       lines: cost.edgeBands.map((b) => ({ name: nameOf(edgeBands, b.edgeBandId), quantity: metres(b.length), amount: b.amount })),

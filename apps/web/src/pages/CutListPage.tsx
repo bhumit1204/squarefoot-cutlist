@@ -12,9 +12,11 @@ import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
 import { Switch } from '../components/Switch';
 import { useJob } from '../state/JobContext';
+import { useUnits } from '../state/useUnits';
 import { newRecord } from '../state/records';
 import { AdjustDialog } from './cutlist/AdjustDialog';
 import { EdgeBandCard } from './cutlist/EdgeBandCard';
+import { LaminateCard } from './cutlist/LaminateCard';
 import { MaterialGroup } from './cutlist/MaterialGroup';
 import { PanelDialog } from './cutlist/PanelDialog';
 import './CutListPage.css';
@@ -23,6 +25,7 @@ const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
   const { customers, order, saved, updateOrder } = useJob();
+  const { unit } = useUnits();
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [open, setOpen] = useState<{ id: string; isNew: boolean } | null>(null);
@@ -34,11 +37,13 @@ export function CutListPage() {
   const edgeBand = edgeBandLengths(panels).reduce((sum, band) => sum + band.length, 0);
 
   const addPanel = () => {
-    const material = order.settingsSnapshot.materials[0]!;
+    const product = order.products.at(-1);
+    const material = order.settingsSnapshot.materials.find((m) => m.id === order.materials.carcassMaterialId)
+      ?? order.settingsSnapshot.materials[0]!;
     const panel: Panel = {
       ...newRecord(), productId: null, partKey: null, name: 'New panel', length: 600, width: 400,
       thickness: material.thickness, materialId: material.id, quantity: 1, grain: 'length', edges: {},
-      source: 'manual',
+      source: 'manual', ...(product && { belongsTo: { productId: product.id, partKey: null } }),
     };
     updateOrder({ panels: [...order.panels, panel] });
     setOpen({ id: panel.id, isNew: true });
@@ -48,7 +53,7 @@ export function CutListPage() {
     <>
       <PageHeader
         title="Cut list"
-        description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. All sizes in mm.`}
+        description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. Worked out from the products. Sizes in ${unit === 'inch' ? 'inches' : unit === 'feet' ? 'feet and inches' : unit}.`}
         actions={
           <>
             {panels.length > 0 && <PrintButton />}
@@ -84,11 +89,12 @@ export function CutListPage() {
           <p className="cut-list__key">
             Length and width are finished sizes. Cut size allows for the edge band. The small
             drawings show which edges are banded, with the length running left to right.
-            {editing && <span className="no-print"> Click a panel to edit it.</span>}
+            {editing && <span className="no-print"> Click a panel to change its board, sunmica, edge band or size.</span>}
           </p>
           {groups.map((group) => (
             <MaterialGroup key={group.materialId} {...group} onEdit={editing ? (panel) => setOpen({ id: panel.id, isNew: false }) : undefined} />
           ))}
+          <LaminateCard panels={panels} />
           <EdgeBandCard panels={panels} />
         </>
       )}

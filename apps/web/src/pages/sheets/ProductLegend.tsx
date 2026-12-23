@@ -4,7 +4,7 @@ import './ProductLegend.css';
 
 /** What the colours in the drawings mean. */
 export function ProductLegend({ order }: { order: Order }) {
-  const hasManual = order.panels.some((p) => p.productId === null);
+  const hasManual = order.panels.some((p) => p.productId === null && !p.belongsTo);
   return (
     <ul className="product-legend" aria-label="Colours in the drawings">
       {order.products.map((product) => (

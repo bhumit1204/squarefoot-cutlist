@@ -7,11 +7,13 @@ interface Props {
   /** Buttons along the bottom. */
   actions: ReactNode;
   onClose: () => void;
+  /** Room for two columns. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** Shown for as long as it is rendered. The browser keeps the focus inside, and Escape closes it. */
-export function Dialog({ title, description, actions, onClose, children }: Props) {
+export function Dialog({ title, description, actions, onClose, wide, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -25,7 +27,7 @@ export function Dialog({ title, description, actions, onClose, children }: Props
 
   return (
     <dialog
-      ref={ref} className="dialog" aria-labelledby={titleId}
+      ref={ref} className={`dialog${wide ? ' dialog--wide' : ''}`} aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

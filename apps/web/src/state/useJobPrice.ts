@@ -7,6 +7,8 @@ import { useSheetLayout } from './SheetLayoutContext';
 interface Price {
   /** null if there is no layout. */
   sheets: number | null;
+  /** Sheets of sunmica, which aren't counted in `sheets`. */
+  laminateSheets: number;
   amounts: QuotationAmounts | null;
   /** Why there are no amounts. */
   reason?: string;
@@ -14,7 +16,7 @@ interface Price {
   unplaced: UnplacedPanel[];
 }
 
-const none = (reason?: string): Price => ({ sheets: null, amounts: null, unplaced: [], ...(reason && { reason }) });
+const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, unplaced: [], ...(reason && { reason }) });
 
 /** The price of the current job. While a change is worked out, it is the one from before, marked `old`. */
 export function useJobPrice(): Price & { old: boolean } {
@@ -29,10 +31,13 @@ export function useJobPrice(): Price & { old: boolean } {
       case 'blocked': return none('Job isn’t ready yet');
       case 'failed': return none('Layout failed');
       case 'ready': {
-        const { sheets: { length: sheets }, unplaced } = layout.result;
-        if (unplaced.length > 0) return { sheets, amounts: null, unplaced, reason: 'Some panels don’t fit' };
+        const { unplaced } = layout.result;
+        const isLaminate = ({ materialId }: { materialId: string }) => layout.order.settingsSnapshot.laminates.some((l) => l.id === materialId);
+        const laminateSheets = layout.result.sheets.filter(isLaminate).length;
+        const sheets = layout.result.sheets.length - laminateSheets;
+        if (unplaced.length > 0) return { sheets, laminateSheets, amounts: null, unplaced, reason: 'Some panels don’t fit' };
         const { amounts } = priceJob(layout.order, layout.result, customer, pricing);
-        return { sheets, amounts, unplaced, ...(!amounts && { reason: 'Sq.ft. rate missing' }) };
+        return { sheets, laminateSheets, amounts, unplaced, ...(!amounts && { reason: 'Sq.ft. rate missing' }) };
       }
     }
   }, [layout, customer, pricing]);

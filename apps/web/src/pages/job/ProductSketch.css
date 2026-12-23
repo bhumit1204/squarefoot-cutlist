@@ -30,12 +30,13 @@
   stroke-width: 3px;
 }
 
-.product-sketch__shelf {
+.product-sketch__rod {
   stroke: var(--color-text-muted);
   stroke-width: 2px;
 }
 
 .product-sketch__hidden {
+  fill: none;
   stroke: var(--color-text-muted);
   stroke-dasharray: 4 3;
   stroke-width: 1px;

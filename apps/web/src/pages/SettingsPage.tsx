@@ -7,10 +7,12 @@ import { CompanyCard } from './settings/CompanyCard';
 import { EdgeBandsCard } from './settings/EdgeBandsCard';
 import { HardwareCard } from './settings/HardwareCard';
 import { HingesCard } from './settings/HingesCard';
+import { LaminatesCard } from './settings/LaminatesCard';
 import { MaterialsCard } from './settings/MaterialsCard';
 import { PricingCard } from './settings/PricingCard';
 import { RulesCard } from './settings/RulesCard';
 import { SizePresetsCard } from './settings/SizePresetsCard';
+import { UnitsCard } from './settings/UnitsCard';
 
 export function SettingsPage() {
   const { saved, reset } = useSettings();
@@ -27,12 +29,14 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Setup"
-        description="For the owner: materials, rates, rules and common sizes. Changes are saved as you type, in this browser only."
+        description="For the owner: units, materials, rates, rules and common sizes. Changes are saved as you type, in this browser only."
         actions={<Button onClick={resetAll}>Reset to samples</Button>}
       />
       <SaveWarning saved={saved} />
       <Fragment key={resets}>
+        <UnitsCard />
         <MaterialsCard />
+        <LaminatesCard />
         <EdgeBandsCard />
         <HardwareCard />
         <SizePresetsCard />

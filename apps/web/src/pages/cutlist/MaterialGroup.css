@@ -37,3 +37,8 @@ button.material-group__name {
     background: none !important;
   }
 }
+
+.material-group__faces {
+  min-width: 150px;
+  font-size: var(--font-size-xs);
+}

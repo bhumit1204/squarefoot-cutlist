@@ -32,6 +32,22 @@
   stroke-width: 3.5px;
 }
 
+.sheet-drawing__piece:focus {
+  outline: none;
+}
+
+.sheet-drawing__piece--panel:focus-visible rect {
+  stroke: var(--color-text);
+  stroke-width: 4px;
+}
+
+@media screen {
+  .sheet-drawing__piece--focused rect {
+    fill: color-mix(in srgb, var(--product-colour) 48%, var(--color-surface));
+    stroke-width: 3.5px;
+  }
+}
+
 .sheet-drawing__piece--offcut rect {
   stroke: var(--color-text-muted);
   stroke-dasharray: 6 4;

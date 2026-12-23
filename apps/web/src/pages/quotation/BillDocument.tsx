@@ -1,8 +1,12 @@
 import { formatDecimal, type Customer, type Order, type QuotationAmounts } from '@squarefoot/core';
 import { Logo } from '../../components/Logo';
+import { doorText } from '../../doorText';
 import { amount, amountInWords, rupees } from '../../format';
 import { stateName } from '../../states';
 import type { DocumentKind } from '../../state/storage';
+import { productColour } from '../../components/productColour';
+import { useUnits } from '../../state/useUnits';
+import { ProductSketch } from '../job/ProductSketch';
 import './BillDocument.css';
 
 interface Props {
@@ -14,7 +18,8 @@ interface Props {
 
 /** The quotation or bill as the customer sees it: one A4 page on screen, and the same on paper. */
 export function BillDocument({ kind, amounts, order, customer }: Props) {
-  const { company, gst, materials } = order.settingsSnapshot;
+  const { company, gst, materials, laminates } = order.settingsSnapshot;
+  const { size, unit, label: unitLabel } = useUnits();
   const title = kind === 'bill' ? 'Bill' : 'Quotation';
   const perSqft = amounts.pricing === 'sqft';
   const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -64,6 +69,7 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
         <thead>
           <tr>
             <th scope="col">No.</th>
+            <th scope="col">Drawing</th>
             <th scope="col">Item</th>
             <th scope="col" className="bill__number">Qty</th>
             {perSqft && <th scope="col" className="bill__number">Area (sq.ft.)</th>}
@@ -74,17 +80,23 @@ export function BillDocument({ kind, amounts, order, customer }: Props) {
         <tbody>
           {amounts.lines.map((line, i) => {
             const product = order.products.find((p) => p.id === line.productId);
-            const shutter = materials.find((m) => m.id === product?.shutterMaterialId);
+            const shutter = product && doorText(product) && materials.find((m) => m.id === product.shutterMaterialId);
+            const finish = laminates.find((l) => l.id === product?.finish?.shutter?.outer);
+            const nameOf = (item: { name: string; colour: string }) => [item.name, item.colour].filter(Boolean).join(', ');
             return (
               <tr key={line.productId ?? 'extras'}>
                 <td>{i + 1}</td>
+                <td className="bill__drawing">
+                  {product && <ProductSketch product={product} settings={order.settingsSnapshot} colour={productColour(order, product.id)} size="bill" />}
+                </td>
                 <td>
                   <span className="bill__item-name">{line.description}</span>
                   {product && (
                     <span className="bill__item-detail">
-                      {product.width} W × {product.height} H × {product.depth} D mm
-                      {product.type === 'wardrobe' && `, ${product.options.doors ?? 2} doors`}
-                      {shutter && `. Shutters: ${[shutter.name, shutter.colour].filter(Boolean).join(', ')}`}
+                      {size(product.width)} W × {size(product.height)} H × {size(product.depth)} D{unit !== 'feet' && ` ${unitLabel}`}
+                      {doorText(product) && `, ${doorText(product)}`}
+                      {shutter && `. Shutters: ${nameOf(shutter)}`}
+                      {shutter && finish && `, with ${nameOf(finish)}`}
                     </span>
                   )}
                 </td>

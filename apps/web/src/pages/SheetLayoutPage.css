@@ -5,3 +5,39 @@
   justify-content: space-between;
   gap: var(--space-3) var(--space-6);
 }
+
+/* The 3D view comes first in the page, but is shown on the right */
+.sheet-layout__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.sheet-layout__columns > .used-in {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.sheet-layout__columns > .stack {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+@media (max-width: 1100px) {
+  .sheet-layout__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sheet-layout__columns > .used-in,
+  .sheet-layout__columns > .stack {
+    grid-row: auto;
+    grid-column: 1;
+  }
+}
+
+@media print {
+  .sheet-layout__columns {
+    display: block;
+  }
+}

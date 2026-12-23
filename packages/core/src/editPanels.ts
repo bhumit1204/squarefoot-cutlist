@@ -4,8 +4,8 @@ import { matchThickness, sizeAdjustmentFor } from './sizeAdjust';
 import type { NewRecord, Order, Panel, PanelEdit } from './types';
 
 export type PanelChanges = Omit<PanelEdit, 'removed' | 'separate'> & {
-  /** Only for a panel added by hand. */
-  belongsTo?: Panel['belongsTo'];
+  /** Only for a panel added by hand. undefined if it isn't for a product any more. */
+  belongsTo?: Panel['belongsTo'] | undefined;
 };
 
 /** Sizes are given as shown in the cut list, so the size adjustment is taken off again. */
@@ -36,7 +36,7 @@ export function editPanel(order: Order, panel: Panel, changes: PanelChanges, new
     ...order,
     panels: order.panels.map((p) =>
       p.id === panel.id
-        ? matchThickness({ ...p, ...stored, ...(belongsTo && { belongsTo }), updatedAt }, order.settingsSnapshot)
+        ? matchThickness({ ...p, ...stored, ...('belongsTo' in changes && { belongsTo }), updatedAt }, order.settingsSnapshot)
         : p,
     ),
   };

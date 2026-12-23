@@ -5,7 +5,7 @@ interface Props {
   title: string;
   /** Next to the title, such as a button to change it. */
   titleAction?: ReactNode;
-  description?: string;
+  description?: ReactNode;
   /** Buttons on the right. Left out of printouts. */
   actions?: ReactNode;
 }

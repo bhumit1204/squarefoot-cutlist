@@ -103,7 +103,7 @@ export function JobPage() {
       ))}
       {isEmpty || adding ? (
         <Card
-          title="Add a product" description="Tap a picture, or tap a width in mm to start with that size."
+          title="Add a product" description="Tap a picture, or tap a width to start with that size."
           aside={!isEmpty && <Button onClick={() => setAdding(false)}>Cancel</Button>}
         >
           <ProductGallery onAdd={add} />
