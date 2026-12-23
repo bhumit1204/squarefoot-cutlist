@@ -1,6 +1,6 @@
 import {
   SAMPLE_IDS, buildPanels, sampleSettings,
-  type CuttingRules, type KitchenBase, type NewRecord, type Product, type Settings, type TvUnit, type Wardrobe,
+  type CuttingRules, type CustomProduct, type KitchenBase, type NewRecord, type Product, type Section, type Settings, type TvUnit, type Wardrobe,
 } from '../src';
 
 const DATE = '2026-01-01T00:00:00.000Z';
@@ -53,3 +53,15 @@ export function table(product: Product, settings = sampleSettings) {
     (p) => [p.name, p.quantity, p.length, p.width] as const,
   );
 }
+
+/** An empty custom box, 900 × 2100 × 580. */
+export const box: CustomProduct = {
+  ...common, id: 'box', name: 'Custom unit', type: 'custom', width: 900, height: 2100, depth: 580,
+  options: {
+    root: { id: 'root', size: 1 }, top: 'between', plinth: false,
+    rodId: SAMPLE_IDS.rod, channelId: SAMPLE_IDS.channel, slidingId: SAMPLE_IDS.sliding,
+  },
+};
+export const withSections = (root: Omit<Section, 'id' | 'size'>, options: Partial<CustomProduct['options']> = {}): CustomProduct => ({
+  ...box, options: { ...box.options, ...options, root: { id: 'root', size: 1, ...root } },
+});

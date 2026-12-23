@@ -1,4 +1,4 @@
-import type { Mm, SheetRect } from '../types';
+import type { Mm, PanelFace, SheetRect } from '../types';
 import { FIT_RULES, SPLIT_RULES, pack, type PackedSheet, type Piece, type Strategy } from './pack';
 
 /** Large jobs get fewer attempts, so that the time stays reasonable. */
@@ -85,8 +85,9 @@ export function findBestPacking(pieces: Piece[], usable: SheetRect, kerf: Mm): P
   }
 
   // Every piece of a panel is the same, so any of them can stand for a placed one.
-  const pieceOf = new Map(pieces.map((p) => [p.panelId, p]));
-  const piecesOn = (sheet: PackedSheet) => sheet.placed.map((p) => pieceOf.get(p.panelId)!);
+  const key = (p: { panelId: string; face?: PanelFace }) => `${p.panelId} ${p.face}`;
+  const pieceOf = new Map(pieces.map((p) => [key(p), p]));
+  const piecesOn = (sheet: PackedSheet) => sheet.placed.map((p) => pieceOf.get(key(p))!);
 
   /**
    * Takes the emptiest sheet away and works its pieces into the others: one or two sheets

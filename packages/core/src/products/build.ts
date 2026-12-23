@@ -1,8 +1,10 @@
+import { customLayout } from '../custom/layout';
 import type {
-  CuttingRules, HardwareUse, Mm, NewRecord, Panel, PanelEdges, Product, Settings,
+  CuttingRules, HardwareUse, Mm, NewRecord, Panel, PanelEdges, PanelEdit, PanelFaces, Product, Settings,
 } from '../types';
 import { kitchenBaseLayout } from './kitchenBase';
-import type { Part, ProductLayout } from './part';
+import { hasGrain } from '../sheets';
+import type { Box, Part, Place, ProductLayout } from './part';
 import { tvUnitLayout } from './tvUnit';
 import { wardrobeLayout } from './wardrobe';
 
@@ -14,6 +16,8 @@ function layoutFor(product: Product, settings: Settings): ProductLayout {
       return kitchenBaseLayout(product, settings);
     case 'tvUnit':
       return tvUnitLayout(product, settings);
+    case 'custom':
+      return customLayout(product, settings);
   }
 }
 
@@ -27,6 +31,7 @@ function checkInput(product: Product): void {
   wholeNumber('height', product.height, 1);
   wholeNumber('depth', product.depth, 1);
   wholeNumber('quantity', product.quantity, 1);
+  if (product.type === 'custom') return;
   if (product.type === 'tvUnit') wholeNumber('open shelves', product.options.openShelves, 0);
   else wholeNumber('shelves', product.options.shelves, 0);
 }
@@ -35,7 +40,7 @@ function checkInput(product: Product): void {
 function checkedLayout(product: Product, settings: Settings): ProductLayout {
   checkInput(product);
   const layout = layoutFor(product, settings);
-  const parts = layout.parts.filter((part) => part.quantity > 0);
+  const parts = layout.parts.filter((part) => part.places.length > 0);
   for (const part of parts) {
     if (part.length <= 0 || part.width <= 0) {
       throw new Error(`${product.name}: too small, there is no room for this part: ${part.name}`);
@@ -49,6 +54,35 @@ function edgesFor(part: Part, product: Product): PanelEdges {
   return Object.fromEntries((part.banded ?? []).map((edge) => [edge, bandId]));
 }
 
+/** One line of the cut list: a part, or a single piece of it, with the changes made by hand. */
+interface Line {
+  key: string;
+  name: string;
+  part: Part;
+  places: Place[];
+  edit: PanelEdit | undefined;
+}
+
+function linesOf(product: Product, settings: Settings): Line[] {
+  return checkedLayout(product, settings).parts.flatMap((part): Line[] => {
+    const { separate, ...edit } = product.panelEdits?.[part.key] ?? {};
+    const hasEdit = Object.keys(edit).length > 0;
+    if (!separate) return edit.removed ? [] : [{ key: part.key, name: part.name, part, places: part.places, edit: hasEdit ? edit : undefined }];
+    return part.places.flatMap((place, i) => {
+      const key = `${part.key}#${i + 1}`;
+      const own = product.panelEdits?.[key];
+      const both = { ...edit, ...own };
+      if (both.removed) return [];
+      return [{ key, name: `${part.name} ${i + 1}`, part, places: [place], edit: hasEdit || own ? both : undefined }];
+    });
+  });
+}
+
+function facesFor(part: Part, product: Product): PanelFaces | undefined {
+  const faces = product.finish?.[part.board];
+  return faces?.outer || faces?.inner ? faces : undefined;
+}
+
 /** All panels for a product, with quantities for all its units. */
 export function buildPanels(product: Product, settings: Settings, newRecord: NewRecord): Panel[] {
   const materialIds = {
@@ -56,28 +90,79 @@ export function buildPanels(product: Product, settings: Settings, newRecord: New
     back: product.backMaterialId,
     shutter: product.shutterMaterialId,
   };
-  return checkedLayout(product, settings).parts.flatMap((part) => {
-    const edit = product.panelEdits?.[part.key];
-    if (edit?.removed) return [];
-    const material = settings.materials.find((m) => m.id === materialIds[part.board])!;
+  return linesOf(product, settings).map(({ key, name, part, places, edit }) => {
+    const materialId = edit?.materialId ?? materialIds[part.board];
+    const faces = edit?.faces ?? facesFor(part, product);
     const panel: Panel = {
       ...newRecord(),
       productId: product.id,
-      partKey: part.key,
-      name: part.name,
+      partKey: key,
+      name,
       length: part.length,
       width: part.width,
-      thickness: material.thickness,
-      materialId: material.id,
-      quantity: part.quantity * product.quantity,
+      // One that was deleted in Setup is reported by `panelProblem`.
+      thickness: settings.materials.find((m) => m.id === materialId)?.thickness ?? 0,
+      quantity: places.length * product.quantity,
       grain: part.grain ?? 'length',
       edges: edgesFor(part, product),
       source: edit ? 'edited' : 'template',
       ...edit,
+      materialId,
+      ...(faces && { faces }),
     };
-    // A plain board has no grain to follow, whatever was chosen for the part.
-    return [material.hasGrain ? panel : { ...panel, grain: 'none' }];
+    // Without a grain to follow, a piece can lie either way, whatever was chosen for the part.
+    return hasGrain(panel, settings) ? panel : { ...panel, grain: 'none' };
   });
+}
+
+/** Pieces of a part in one unit, or 1 if they are listed separately already. */
+export function piecesPerUnit(product: Product, settings: Settings, partKey: string): number {
+  return linesOf(product, settings).find((line) => line.key === partKey)?.places.length ?? 1;
+}
+
+/** One board of a product, as it is in the finished unit. */
+export interface ModelPiece {
+  partKey: string;
+  name: string;
+  board: Part['board'];
+  materialId: string;
+  faces: PanelFaces;
+  place: Place;
+}
+
+export interface ProductModel {
+  pieces: ModelPiece[];
+  rods: Box[];
+}
+
+/**
+ * One unit of a product as blocks, for the drawings and the 3D view. Sizes typed in the cut
+ * list aren't shown, as there is no telling where such a piece would go.
+ */
+export function productModel(product: Product, settings: Settings): ProductModel {
+  const panels = buildPanels(product, settings, () => ({ id: '', createdAt: '', updatedAt: '' }));
+  return {
+    rods: checkedLayout(product, settings).rods,
+    pieces: linesOf(product, settings).flatMap((line, i) => {
+      const { name, materialId, faces = {}, quantity, length, width } = panels[i]!;
+      // A back that is wider than a sheet comes in several pieces.
+      const cuts = line.key === 'back' ? Math.max(1, Math.round(quantity / product.quantity)) : 1;
+      const cutSide = width < line.part.width ? line.part.width : length < line.part.length ? line.part.length : null;
+      return line.places
+        .flatMap((place) => (cutSide === null ? [place] : cutPlace(place, cuts, cutSide)))
+        .map((place) => ({ partKey: line.key, name, board: line.part.board, materialId, faces, place }));
+    }),
+  };
+}
+
+/** The place of a panel that is cut into equal pieces across the side of this size. */
+function cutPlace(place: Place, count: number, side: number): Place[] {
+  const { x, y, width, height } = place;
+  return Array.from({ length: count }, (_, i) =>
+    width === side
+      ? { ...place, x: x + (i * width) / count, width: width / count }
+      : { ...place, y: y + (i * height) / count, height: height / count },
+  );
 }
 
 /** Hinges for one door. */
@@ -86,14 +171,15 @@ export function hingesForDoor(height: Mm, rules: CuttingRules): number {
   return step ? step.count : rules.hingesAboveLastStep;
 }
 
-/** Hinges, handles and hanging rods for all units of a product. */
+/** Hinges, handles, rods, channels and sliding fittings for all units of a product. */
 export function buildHardware(product: Product, settings: Settings): HardwareUse[] {
-  const { doors, rod } = checkedLayout(product, settings);
-  const doorCount = doors.count * product.quantity;
-  const uses: HardwareUse[] = [
-    { hardwareId: product.hingeId, quantity: doorCount * hingesForDoor(doors.height, settings.rules) },
-    { hardwareId: product.handleId, quantity: doorCount },
-  ];
-  if (rod) uses.push({ hardwareId: rod.hardwareId, quantity: rod.count * product.quantity, length: rod.length });
-  return uses;
+  const { hinged, handles, hardware } = checkedLayout(product, settings);
+  const hinges = hinged.reduce((n, door) => n + door.count * hingesForDoor(door.height, settings.rules), 0);
+  return [
+    { hardwareId: product.hingeId, quantity: hinges },
+    { hardwareId: product.handleId, quantity: handles },
+    ...hardware,
+  ]
+    .filter((use) => use.quantity > 0)
+    .map((use) => ({ ...use, quantity: use.quantity * product.quantity }));
 }

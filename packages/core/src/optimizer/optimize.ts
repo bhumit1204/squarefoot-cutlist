@@ -1,19 +1,18 @@
-import { cutSize } from '../cutSize';
+import { blanksOf, sheetType, type Blank, type SheetType } from '../sheets';
 import type {
-  CuttingRules, OptimizeResult, Panel, Settings, SheetLayout, SheetMaterial, SheetRect, SheetUsage,
+  CuttingRules, OptimizeResult, Panel, Settings, SheetLayout, SheetRect, SheetUsage,
 } from '../types';
 import type { Orientation, PackedSheet, Piece } from './pack';
 import { findBestPacking } from './search';
 
 /** The orientations that keep the panel's grain in line with the sheet's. */
-function orientationsFor(panel: Panel, material: SheetMaterial, settings: Settings): Orientation[] {
-  const { length, width } = cutSize(panel, settings.edgeBands, settings.rules);
+function orientationsFor({ panel, length, width }: Blank, sheet: SheetType): Orientation[] {
   if (length <= 0 || width <= 0) {
     throw new Error(`${panel.name}: cut size would be ${length} × ${width} mm`);
   }
   const straight = { length, width, rotated: false };
   const turned = { length: width, width: length, rotated: true };
-  if (!material.hasGrain || panel.grain === 'none') {
+  if (!sheet.hasGrain || panel.grain === 'none') {
     return length === width ? [straight] : [straight, turned];
   }
   return panel.grain === 'length' ? [straight] : [turned];
@@ -26,8 +25,8 @@ function isUsableOffcut(rect: SheetRect, rules: CuttingRules): boolean {
 
 const area = (rects: SheetRect[]) => rects.reduce((sum, r) => sum + r.length * r.width, 0);
 
-/** How well the given sheets are used. They may be of different materials. */
-export function sheetUsage(sheets: SheetLayout[], materials: SheetMaterial[]): SheetUsage {
+/** How well the given sheets are used. They may be of different materials. `materials` has all of them. */
+export function sheetUsage(sheets: SheetLayout[], materials: SheetType[]): SheetUsage {
   const total = sheets.reduce((sum, sheet) => {
     const { sheetLength, sheetWidth } = materials.find((m) => m.id === sheet.materialId)!;
     return sum + sheetLength * sheetWidth;
@@ -43,15 +42,18 @@ export function sheetUsage(sheets: SheetLayout[], materials: SheetMaterial[]): S
 }
 
 /**
- * Lays all panels out on sheets, one material at a time.
+ * Lays all panels out on sheets, one material at a time, and then their sunmica on sheets of its own.
  * This can take a moment on big jobs, so apps should run it off the UI thread.
  */
 export function optimize(panels: Panel[], settings: Settings): OptimizeResult {
   const { rules } = settings;
   const result: OptimizeResult = { sheets: [], perMaterial: [], unplaced: [] };
 
-  for (const materialId of new Set(panels.map((p) => p.materialId))) {
-    const material = settings.materials.find((m) => m.id === materialId);
+  // Boards first, each kind in the order in which it first appears.
+  const blanks = panels.flatMap((panel) => blanksOf(panel, settings)).sort((a, b) => Number(!!a.face) - Number(!!b.face));
+
+  for (const materialId of new Set(blanks.map((b) => b.materialId))) {
+    const material = sheetType(materialId, settings);
     if (!material) throw new Error(`Material not found: ${materialId}`);
     const usable: SheetRect = {
       x: rules.edgeTrim,
@@ -63,17 +65,19 @@ export function optimize(panels: Panel[], settings: Settings): OptimizeResult {
       o.length <= usable.length && o.width <= usable.width;
 
     const pieces: Piece[] = [];
-    for (const panel of panels.filter((p) => p.materialId === materialId)) {
-      const all = orientationsFor(panel, material, settings);
+    for (const blank of blanks.filter((b) => b.materialId === materialId)) {
+      const { panel, face } = blank;
+      const all = orientationsFor(blank, material);
       const orientations = all.filter(fits);
       if (orientations.length > 0) {
-        for (let i = 0; i < panel.quantity; i++) pieces.push({ panelId: panel.id, orientations });
+        for (let i = 0; i < panel.quantity; i++) pieces.push({ panelId: panel.id, ...(face && { face }), orientations });
         continue;
       }
       const { length, width } = all[0]!;
       const sizes = `${length} × ${width} mm, but the usable sheet is ${usable.length} × ${usable.width} mm`;
       result.unplaced.push({
         panelId: panel.id,
+        ...(face && { face }),
         quantity: panel.quantity,
         reason: fits({ length: width, width: length })
           ? `Fits only across the grain: needs ${sizes}`

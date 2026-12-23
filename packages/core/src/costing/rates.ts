@@ -1,3 +1,4 @@
+import { sheetType } from '../sheets';
 import type { EdgeBandLength, HardwareItem, HardwareUse, Paise, Product, Settings } from '../types';
 import { sqftHundredths } from './area';
 
@@ -9,8 +10,11 @@ function find<T extends { id: string }>(items: T[], id: string, what: string): T
   return item;
 }
 
+/** For a board or a laminate. */
 export function sheetPrice(materialId: string, settings: Settings): Paise {
-  return find(settings.materials, materialId, 'Material').pricePerSheet;
+  const sheet = sheetType(materialId, settings);
+  if (!sheet) throw new Error(`Material not found: ${materialId}`);
+  return sheet.pricePerSheet;
 }
 
 export function edgeBandAmount({ edgeBandId, length }: EdgeBandLength, settings: Settings): number {

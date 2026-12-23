@@ -1,8 +1,10 @@
-import type { CuttingRules, GrainDirection, Mm, ProductBase, Settings, SheetMaterial } from '../types';
+import type { BoardRole, CuttingRules, GrainDirection, Mm, ProductBase, Settings, SheetMaterial } from '../types';
+import type { Box } from './part';
 
 /** The materials, rules and depths that all product formulas share. */
 export interface ProductContext {
   rules: CuttingRules;
+  /** The boards, with any sunmica counted in their thickness. */
   carcass: SheetMaterial;
   back: SheetMaterial;
   shutter: SheetMaterial;
@@ -13,21 +15,32 @@ export interface ProductContext {
   /** Depth in front of the back panel. */
   usableDepth: Mm;
   shelfDepth: Mm;
+  /** Where the carcass starts and ends, from the rear of the product. */
+  carcassZ: Mm;
+  frontZ: Mm;
+  /** Where the space in front of the back panel starts. */
+  usableZ: Mm;
   shelfGrain: GrainDirection;
 }
 
-export function productContext(product: ProductBase, settings: Settings): ProductContext {
-  const material = (id: string): SheetMaterial => {
+/** @param hasShutters false if nothing covers the front, so that the carcass takes the full depth */
+export function productContext(product: ProductBase, settings: Settings, hasShutters = true): ProductContext {
+  const material = (role: BoardRole, id: string): SheetMaterial => {
     const found = settings.materials.find((m) => m.id === id);
     if (!found) throw new Error(`Material not found: ${id}`);
-    return found;
+    if (!rules.allowForLaminate) return found;
+    const { outer, inner } = product.finish?.[role] ?? {};
+    const microns = [outer, inner].reduce(
+      (sum, laminate) => sum + (settings.laminates.find((l) => l.id === laminate)?.thickness ?? 0), 0,
+    );
+    return { ...found, thickness: found.thickness + Math.round(microns / 1000) };
   };
   const { rules } = settings;
-  const carcass = material(product.carcassMaterialId);
-  const back = material(product.backMaterialId);
-  const shutter = material(product.shutterMaterialId);
+  const carcass = material('carcass', product.carcassMaterialId);
+  const back = material('back', product.backMaterialId);
+  const shutter = material('shutter', product.shutterMaterialId);
 
-  const depthBehindShutter = product.depth - shutter.thickness;
+  const depthBehindShutter = product.depth - (hasShutters ? shutter.thickness : 0);
   // An overlay back is fixed behind the carcass, so the carcass is that much shallower.
   const carcassDepth =
     rules.backMethod === 'overlay' ? depthBehindShutter - back.thickness : depthBehindShutter;
@@ -46,6 +59,9 @@ export function productContext(product: ProductBase, settings: Settings): Produc
     carcassDepth,
     usableDepth,
     shelfDepth: usableDepth - rules.shelfSetback,
+    carcassZ: depthBehindShutter - carcassDepth,
+    frontZ: depthBehindShutter,
+    usableZ: depthBehindShutter - usableDepth,
     shelfGrain: rules.shelvesCanTurn ? 'none' : 'length',
   };
 }
@@ -65,4 +81,20 @@ export function backDimension(rules: CuttingRules, inner: Mm, outer: Mm, grooves
     case 'inset':
       return inner - rules.backClearance;
   }
+}
+
+/**
+ * Where the back panel is.
+ * @param innerY where the space it closes starts
+ * @param outerY the lowest edge it covers when fixed behind the carcass
+ */
+export function backPlace(
+  c: ProductContext, productWidth: Mm, width: Mm, height: Mm, innerY: Mm, outerY: Mm,
+): Box {
+  const { backMethod, grooveDepth, backClearance } = c.rules;
+  const start = { groove: innerY - grooveDepth, overlay: outerY, inset: innerY }[backMethod];
+  return {
+    x: (productWidth - width) / 2, y: start + backClearance / 2, z: c.usableZ - c.back.thickness,
+    width, height, depth: c.back.thickness,
+  };
 }

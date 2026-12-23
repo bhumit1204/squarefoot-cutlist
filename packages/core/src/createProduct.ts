@@ -1,3 +1,4 @@
+import { customFittings } from './custom/convert';
 import { defaultMaterials, pickMaterials } from './jobMaterials';
 import { doorsForWidth } from './wardrobeDoors';
 import type { HardwareKind, MaterialSet, NewRecord, Product, ProductBase, Settings } from './types';
@@ -6,6 +7,7 @@ const NAMES: Record<Product['type'], string> = {
   wardrobe: 'Wardrobe',
   kitchenBase: 'Kitchen base',
   tvUnit: 'TV unit',
+  custom: 'Custom unit',
 };
 
 /** The remembered item, or the first of its kind if that one is gone. */
@@ -81,5 +83,11 @@ export function createProduct(
       };
     case 'tvUnit':
       return { ...base, type, ...sizes(1800, 450, 400), options: { openShelves: 1, ...lastOf('tvUnit')?.options } };
+    case 'custom':
+      // An empty box. The sizes are copied, but every design starts fresh.
+      return {
+        ...base, type, ...sizes(900, 2100, 580),
+        options: { ...customFittings(settings), root: { id: newRecord().id, size: 1 }, top: 'between', plinth: false },
+      };
   }
 }

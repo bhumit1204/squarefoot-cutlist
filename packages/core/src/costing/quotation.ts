@@ -1,5 +1,5 @@
-import { cutSize } from '../cutSize';
 import { buildHardware } from '../products/build';
+import { blanksOf } from '../sheets';
 import type {
   Customer, OptimizeResult, Panel, PricingMode, QuotationAmounts, QuotationLine,
 } from '../types';
@@ -11,36 +11,44 @@ import { splitGst } from './gst';
 import { edgeBandAmount, hardwareAmount, labourAmount, sheetPrice } from './rates';
 
 /** What each product, and the hand-added items, contribute to the job's cost. In unrounded paise. */
-function costShares(order: PricedOrder, layout: OptimizeResult) {
+function costShares(order: PricedOrder, layout: OptimizeResult, pricing: PricingMode) {
   const settings = order.settingsSnapshot;
-  const boardArea = (panel: Panel) => {
-    const { length, width } = cutSize(panel, settings.edgeBands, settings.rules);
-    return length * width * panel.quantity;
+  /** The area of each kind of sheet that goes into some panels. */
+  const areas = (panels: Panel[]) => {
+    const total = new Map<string, number>();
+    for (const { panel, materialId, length, width } of panels.flatMap((p) => blanksOf(p, settings))) {
+      total.set(materialId, (total.get(materialId) ?? 0) + length * width * panel.quantity);
+    }
+    return total;
   };
 
-  // What one mm² of panel costs, with the waste on the sheets spread over all panels.
+  // What one mm² costs, with the waste on the sheets spread over all panels.
+  const allAreas = areas(order.panels);
   const pricePerMm2 = new Map(
     layout.perMaterial.map(({ materialId, sheets }) => {
-      const area = order.panels
-        .filter((p) => p.materialId === materialId)
-        .reduce((total, p) => total + boardArea(p), 0);
+      const area = allAreas.get(materialId) ?? 0;
       return [materialId, area === 0 ? 0 : (sheets * sheetPrice(materialId, settings)) / area];
     }),
   );
   const panelCost = (panels: Panel[]) =>
-    panels.reduce((total, p) => total + boardArea(p) * (pricePerMm2.get(p.materialId) ?? 0), 0) +
+    [...areas(panels)].reduce((total, [id, area]) => total + area * (pricePerMm2.get(id) ?? 0), 0) +
     edgeBandLengths(panels).reduce((total, band) => total + edgeBandAmount(band, settings), 0);
+
+  // The sq.ft. rate covers a standard product, so panels added to it are charged on top.
+  const productOf = (panel: Panel) =>
+    panel.productId ?? (pricing === 'cost' ? (panel.belongsTo?.productId ?? null) : null);
 
   const products = order.products.map(
     (product) =>
-      panelCost(order.panels.filter((p) => p.productId === product.id)) +
+      panelCost(order.panels.filter((p) => productOf(p) === product.id)) +
       buildHardware(product, settings).reduce((total, use) => total + hardwareAmount(use, settings), 0) +
       labourAmount(product, settings),
   );
   const extras =
-    panelCost(order.panels.filter((p) => p.productId === null)) +
+    panelCost(order.panels.filter((p) => productOf(p) === null)) +
     order.extraHardware.reduce((total, use) => total + hardwareAmount(use, settings), 0);
-  return { products, extras };
+  const hasExtras = order.extraHardware.length > 0 || order.panels.some((p) => productOf(p) === null);
+  return { products, extras, hasExtras };
 }
 
 /** @param layout the result of `optimize` for this order's panels and settings */
@@ -51,8 +59,8 @@ export function quotationAmounts(
   pricing: PricingMode,
 ): QuotationAmounts {
   const settings = order.settingsSnapshot;
-  const shares = costShares(order, layout);
-  const hasExtras = order.extraHardware.length > 0 || order.panels.some((p) => p.productId === null);
+  const shares = costShares(order, layout, pricing);
+  const { hasExtras } = shares;
 
   const lines: QuotationLine[] = order.products.map((product) => ({
     productId: product.id,

@@ -9,15 +9,25 @@ export { GST_STATES } from './gstStates';
 export { createProduct, rememberProducts, type ProductDefaults } from './createProduct';
 export { doorsForWidth, WIDEST_DOOR, withWidth } from './wardrobeDoors';
 export { saveProduct, setJobMaterials, setOwnMaterials, updateJobSettings } from './changeJob';
-export { availableMaterials, defaultMaterials, pickMaterials, sameMaterials } from './jobMaterials';
+export { availableMaterials, defaultMaterials, makeFaces, pickMaterials, sameMaterials } from './jobMaterials';
 export { hasSplitBack } from './splitBack';
 export {
   applySettings, emptyOrder, nextOrderNumber, orderProblems, panelProblem, productProblem, putProduct, removeProduct,
 } from './order';
-export { clearPanelEdits, editPanel, removePanel, type PanelChanges } from './editPanels';
+export { clearPanelEdits, editPanel, joinPieces, removePanel, separatePieces, type PanelChanges } from './editPanels';
 export { groupByMaterial, orderToCut, setSizeAdjustment, sizeAdjustmentFor } from './sizeAdjust';
 export { sampleCustomers, sampleOrder } from './sampleJob';
 export { cutSize } from './cutSize';
 export { optimize, sheetUsage } from './optimizer/optimize';
-export { buildHardware, buildPanels, hingesForDoor } from './products/build';
+export {
+  buildHardware, buildPanels, hingesForDoor, piecesPerUnit, productModel, type ModelPiece, type ProductModel,
+} from './products/build';
+export type { Box, Place } from './products/part';
+export { blanksOf, FACES, hasGrain, sheetType, type Blank, type SheetType } from './sheets';
+export {
+  addDivider, addFront, clearSection, frontTarget, moveDivider, removeDivider, resizeSection, setDrawers, setFront,
+  setRod, spaceEvenly, type FrontTarget,
+} from './custom/edit';
+export { sectionOpenings, toCustom } from './custom/convert';
+export { allSections, hasFronts, pathTo } from './custom/tree';
 export { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';

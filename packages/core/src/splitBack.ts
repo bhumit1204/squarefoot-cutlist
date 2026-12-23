@@ -6,9 +6,19 @@ import type { NewRecord, PanelEdit, Product, Settings } from './types';
 const BACK = 'back';
 const MAX_PIECES = 6;
 
-function withoutBackEdit(product: Product): Product {
-  const { [BACK]: _, ...panelEdits } = product.panelEdits ?? {};
-  return { ...product, panelEdits };
+/** Only these decide how the back is cut up. Its material, sunmica and so on can be changed freely. */
+const SIZE_KEYS = ['name', 'length', 'width', 'quantity'] as const satisfies (keyof PanelEdit)[];
+
+function sizeOf(edit: PanelEdit | undefined): PanelEdit {
+  return Object.fromEntries(SIZE_KEYS.flatMap((key) => (edit?.[key] === undefined ? [] : [[key, edit[key]]])));
+}
+
+/** The product with other sizes for its back, or without any. */
+function withBackSize(product: Product, size: PanelEdit): Product {
+  const { [BACK]: before, ...others } = product.panelEdits ?? {};
+  const rest = Object.fromEntries(Object.entries(before ?? {}).filter(([key]) => !(SIZE_KEYS as string[]).includes(key)));
+  const edit = { ...rest, ...size };
+  return { ...product, panelEdits: Object.keys(edit).length > 0 ? { ...others, [BACK]: edit } : others };
 }
 
 /**
@@ -16,11 +26,13 @@ function withoutBackEdit(product: Product): Product {
  * undefined if it fits in one piece, or if no number of pieces helps.
  */
 function splitEdit(product: Product, settings: Settings): PanelEdit | undefined {
-  const plain = withoutBackEdit(product);
+  if (product.panelEdits?.[BACK]?.removed) return undefined;
+  const plain = withBackSize(product, {});
   if (productProblem(plain, settings)) return undefined;
   const noRecord: NewRecord = () => ({ id: '', createdAt: '', updatedAt: '' });
   const back = buildPanels(plain, settings, noRecord).find((p) => p.partKey === BACK)!;
-  const material = settings.materials.find((m) => m.id === back.materialId)!;
+  const material = settings.materials.find((m) => m.id === back.materialId);
+  if (!material) return undefined;
   const sheetLength = material.sheetLength - 2 * settings.rules.edgeTrim;
   const sheetWidth = material.sheetWidth - 2 * settings.rules.edgeTrim;
 
@@ -49,9 +61,8 @@ const sameEdit = (a: PanelEdit, b: PanelEdit) => {
 
 /** True if the back is in pieces because of `splitWideBack`, and not changed by hand. */
 export function hasSplitBack(product: Product, settings: Settings): boolean {
-  const edit = product.panelEdits?.[BACK];
-  const split = edit && splitEdit(product, settings);
-  return Boolean(split && sameEdit(edit, split));
+  const split = splitEdit(product, settings);
+  return Boolean(split && sameEdit(sizeOf(product.panelEdits?.[BACK]), split));
 }
 
 /**
@@ -63,9 +74,8 @@ export function hasSplitBack(product: Product, settings: Settings): boolean {
 export function splitWideBack(
   product: Product, settings: Settings, before?: { product: Product; settings: Settings },
 ): Product {
-  const byHand = product.panelEdits?.[BACK] && !(before && hasSplitBack(before.product, before.settings));
-  if (byHand) return product;
-  const edit = splitEdit(product, settings);
-  const plain = withoutBackEdit(product);
-  return edit ? { ...plain, panelEdits: { ...plain.panelEdits, [BACK]: edit } } : plain;
+  const back = product.panelEdits?.[BACK];
+  const typed = back?.removed || Object.keys(sizeOf(back)).length > 0;
+  if (typed && !(before && hasSplitBack(before.product, before.settings))) return product;
+  return withBackSize(product, splitEdit(product, settings) ?? {});
 }

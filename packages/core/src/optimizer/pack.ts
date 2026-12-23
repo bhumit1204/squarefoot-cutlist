@@ -1,4 +1,4 @@
-import type { Mm, SheetRect } from '../types';
+import type { Mm, PanelFace, Placement, SheetRect } from '../types';
 
 /** One way a piece may lie on the sheet. */
 export interface Orientation {
@@ -10,11 +10,13 @@ export interface Orientation {
 /** A single piece to cut, with every orientation its grain allows. */
 export interface Piece {
   panelId: string;
+  /** Only for sunmica. */
+  face?: PanelFace;
   orientations: Orientation[];
 }
 
 export interface PackedSheet {
-  placed: (SheetRect & { panelId: string; rotated: boolean })[];
+  placed: Placement[];
   free: SheetRect[];
 }
 
@@ -103,7 +105,7 @@ export function pack(
     const { sheet, index, orientation } = best;
     const space = sheet.free[index]!;
     sheet.free.splice(index, 1, ...splitSpace(space, orientation, kerf, strategy.split));
-    sheet.placed.push({ panelId: piece.panelId, x: space.x, y: space.y, ...orientation });
+    sheet.placed.push({ panelId: piece.panelId, ...(piece.face && { face: piece.face }), x: space.x, y: space.y, ...orientation });
     return true;
   };
 

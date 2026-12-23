@@ -35,13 +35,27 @@ export interface SheetMaterial extends BaseRecord {
   pricePerSheet: Paise;
 }
 
+/** Sunmica: a thin decorative sheet that is glued on a board. */
+export interface Laminate extends BaseRecord {
+  name: string;
+  colour: string;
+  thickness: Micron;
+  sheetLength: Mm;
+  sheetWidth: Mm;
+  /** The pattern, if it has a direction, runs along the sheet length. */
+  hasGrain: boolean;
+  pricePerSheet: Paise;
+}
+
 export interface EdgeBandType extends BaseRecord {
   name: string;
+  /** Colour or finish. '' if it doesn't matter. */
+  colour: string;
   thickness: Micron;
   pricePerMetre: Paise;
 }
 
-export type HardwareKind = 'hinge' | 'handle' | 'channel' | 'rod' | 'other';
+export type HardwareKind = 'hinge' | 'handle' | 'channel' | 'rod' | 'sliding' | 'other';
 
 export interface HardwareItem extends BaseRecord {
   name: string;
@@ -90,7 +104,30 @@ export interface CuttingRules {
   /** In order of height. Taller doors than the last step use `hingesAboveLastStep`. */
   hingeSteps: HingeStep[];
   hingesAboveLastStep: number;
+  /** Counts sunmica in the thickness of the boards, so that the parts still fit together. */
+  allowForLaminate: boolean;
+  /** Added to both sizes of each sunmica piece. It is trimmed flush after gluing. */
+  laminateAllowance: Mm;
+  /** Space for the channel, on each side of a drawer box. */
+  drawerSideGap: Mm;
+  /** How much lower the drawer box is than its opening. */
+  drawerHeightGap: Mm;
+  /** Least space behind a drawer box. */
+  drawerRearGap: Mm;
+  /** Channels are sold in steps of this length, so drawer boxes are too. */
+  drawerDepthStep: Mm;
+  /** Groove for the drawer bottom, in all four sides of the box. */
+  drawerGrooveDepth: Mm;
+  /** How far sliding doors pass over each other. */
+  slidingOverlap: Mm;
+  /** Taken off the height of sliding doors for the tracks and rollers. */
+  slidingHeightGap: Mm;
+  /** Depth at the front that the tracks need, so what is behind them is shallower. */
+  slidingDepth: Mm;
 }
+
+/** How sizes are typed and shown. They are always stored in whole mm. */
+export type LengthUnit = 'mm' | 'cm' | 'inch' | 'feet';
 
 /** Common sizes, offered as one-tap choices. Any other size can still be typed. */
 export interface SizePresets {
@@ -100,7 +137,9 @@ export interface SizePresets {
 }
 
 export interface Settings extends BaseRecord {
+  units: LengthUnit;
   materials: SheetMaterial[];
+  laminates: Laminate[];
   edgeBands: EdgeBandType[];
   hardware: HardwareItem[];
   rules: CuttingRules;
@@ -127,8 +166,21 @@ export interface Customer extends BaseRecord {
  */
 export type GrainDirection = 'length' | 'width' | 'none';
 
+/** Laminate ids for the two faces of a panel. A side without one is left bare. */
+export interface PanelFaces {
+  /** The front of a door, the top of a shelf, the outside of a side. */
+  outer?: string;
+  inner?: string;
+}
+export type PanelFace = keyof PanelFaces;
+
+/** The three kinds of board that a product is made of. */
+export type BoardRole = 'carcass' | 'back' | 'shutter';
+
 /** Only the fields that were changed. The rest still follow the product. */
 export interface PanelEdit {
+  materialId?: string;
+  faces?: PanelFaces;
   name?: string;
   length?: Mm;
   width?: Mm;
@@ -138,6 +190,11 @@ export interface PanelEdit {
   edges?: PanelEdges;
   /** Left out of the cut list. */
   removed?: boolean;
+  /**
+   * Each piece has a line of its own, so that they can differ. Their edits are kept under
+   * the part's key with a number: 'door#1', 'door#2'.
+   */
+  separate?: boolean;
 }
 
 /** Which materials to use. Chosen once for the job, and copied to its products. */
@@ -147,6 +204,8 @@ export interface MaterialSet {
   shutterMaterialId: string;
   carcassEdgeBandId: string;
   shutterEdgeBandId: string;
+  /** Sunmica for each kind of board. None where it is left out. */
+  finish?: Partial<Record<BoardRole, PanelFaces>>;
 }
 
 export interface ProductBase extends BaseRecord, MaterialSet {
@@ -175,6 +234,8 @@ export interface Wardrobe extends ProductBase {
     /** 2 if it is left out, as in jobs from before this could be chosen. */
     doors?: 2 | 3 | 4;
     shelves: number;
+    /** Where the bay with the shelves is. 'middle' needs 3 doors. On the right if left out. */
+    shelvesOn?: 'left' | 'middle' | 'right';
     rodId: string;
   };
 }
@@ -189,7 +250,41 @@ export interface TvUnit extends ProductBase {
   options: { openShelves: number };
 }
 
-export type Product = Wardrobe | KitchenBase | TvUnit;
+export type SectionFront =
+  | { kind: 'hinged'; doors: 1 | 2; /** Where a single door is hinged. */ hinge?: 'left' | 'right' }
+  | { kind: 'sliding'; doors: 2 | 3 };
+
+/** An opening in a custom product. It is either split into more openings, or holds something. */
+export interface Section {
+  id: string;
+  /** Its share of the space next to the others in the split. In mm once a divider was moved. */
+  size: number;
+  /** Doors over the whole section, whatever is inside it. */
+  front?: SectionFront;
+  /** With partitions between columns, and shelves between rows. Rows go from top to bottom. */
+  split?: { into: 'columns' | 'rows'; sections: Section[] };
+  /** Drawers above each other that fill the section. Only without a split. */
+  drawers?: number;
+  /** A hanging rod. Only without a split. */
+  rod?: boolean;
+}
+
+/** Designed by the user: a box with anything inside. */
+export interface CustomProduct extends ProductBase {
+  type: 'custom';
+  options: {
+    root: Section;
+    /** Between the sides, over them, or two rails for a countertop. */
+    top: 'between' | 'over' | 'rails';
+    plinth: boolean;
+    /** '' if Setup has none. Only needed for a product that uses them. */
+    rodId: string;
+    channelId: string;
+    slidingId: string;
+  };
+}
+
+export type Product = Wardrobe | KitchenBase | TvUnit | CustomProduct;
 
 // ---------- Panels and hardware ----------
 
@@ -216,7 +311,10 @@ export interface Panel extends BaseRecord {
   quantity: number;
   grain: GrainDirection;
   edges: PanelEdges;
+  faces?: PanelFaces;
   source: 'template' | 'edited' | 'manual';
+  /** For a panel added by hand: what it is for. Its cost goes to that product. */
+  belongsTo?: { productId: string; partKey: string | null };
 }
 
 export interface HardwareUse {
@@ -262,11 +360,14 @@ export interface SheetRect {
 /** One cut piece. Its size is the cut size, as it lies on the sheet. */
 export interface Placement extends SheetRect {
   panelId: string;
+  /** Set for a piece of sunmica: the side of the panel it goes on. */
+  face?: PanelFace;
   /** True if the panel's length runs across the sheet. */
   rotated: boolean;
 }
 
 export interface SheetLayout {
+  /** A board or a laminate. See `sheetType`. */
   materialId: string;
   /** 1 for the first sheet of the material. */
   sheetNumber: number;
@@ -291,6 +392,8 @@ export interface MaterialUsage extends SheetUsage {
 
 export interface UnplacedPanel {
   panelId: string;
+  /** Set for a piece of sunmica. */
+  face?: PanelFace;
   quantity: number;
   reason: string;
 }
