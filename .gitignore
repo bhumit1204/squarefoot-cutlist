@@ -4,3 +4,9 @@ coverage/
 *.log
 .DS_Store
 .wrangler/
+
+# Customers, jobs and bills. Never commit these.
+/data/
+*.db
+*.db-wal
+*.db-shm

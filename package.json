@@ -5,13 +5,14 @@
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
-    "dev": "pnpm --filter @squarefoot/web dev",
+    "dev": "pnpm --parallel --filter @squarefoot/server --filter @squarefoot/web dev",
+    "start": "pnpm build && pnpm --filter @squarefoot/server start",
+    "reset-password": "pnpm --silent --filter @squarefoot/server reset-password",
     "build": "pnpm --filter @squarefoot/web build",
     "test": "pnpm -r test",
-    "publish-demo": "pnpm test && pnpm typecheck && pnpm build && pnpm dlx wrangler@4.176.2 deploy --config apps/web/wrangler.jsonc",
     "typecheck": "pnpm -r typecheck"
   }
 }

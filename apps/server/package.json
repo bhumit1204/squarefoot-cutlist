@@ -1,0 +1,24 @@
+{
+  "name": "@squarefoot/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --disable-warning=ExperimentalWarning --clear-screen=false src/main.ts --dev",
+    "start": "tsx --disable-warning=ExperimentalWarning src/main.ts",
+    "reset-password": "tsx --disable-warning=ExperimentalWarning src/resetPassword.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@squarefoot/core": "workspace:*",
+    "hono": "^5.0.5",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

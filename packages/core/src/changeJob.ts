@@ -3,12 +3,28 @@ import { applySettings, putProduct } from './order';
 import { splitWideBack } from './splitBack';
 import type { MaterialSet, NewRecord, Order, Product, Settings } from './types';
 
+/** These don't change what one unit is. */
+const NOT_THE_UNIT = ['name', 'quantity', 'updatedAt', 'panelEdits', 'ownMaterials', 'sqftRate', 'fixedPrice'];
+
+const sameUnit = (a: Product, b: Product) => {
+  const text = (product: Product) =>
+    JSON.stringify(Object.entries(product).filter(([key]) => !NOT_THE_UNIT.includes(key)).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return text(a) === text(b);
+};
+
+/** The price from the products list is for that size and those materials, so a change ends it. */
+function withoutOldPrice(product: Product, old: Product | undefined): Product {
+  if (!product.fixedPrice || !old || sameUnit(product, old)) return product;
+  const { fixedPrice: _, ...rest } = product;
+  return rest as Product;
+}
+
 /** Adds or replaces a product, with its back in pieces if it is wider than a sheet. */
 export function saveProduct(order: Order, product: Product, newRecord: NewRecord): Order {
   const settings = order.settingsSnapshot;
   const old = order.products.find((p) => p.id === product.id);
   return putProduct(
-    order, splitWideBack(product, settings, old && { product: old, settings }), newRecord,
+    order, splitWideBack(withoutOldPrice(product, old), settings, old && { product: old, settings }), newRecord,
   );
 }
 

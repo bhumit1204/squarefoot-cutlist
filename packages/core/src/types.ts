@@ -136,6 +136,31 @@ export interface SizePresets {
   depths: Mm[];
 }
 
+/** Printed on documents. Empty texts are left out. */
+export interface Company {
+  name: string;
+  address: string;
+  gstin: string;
+  stateCode: string;
+  phone: string;
+  email: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifsc: string;
+  upiId: string;
+  /** One per line. */
+  terms: string;
+  /** For everything made, such as furniture. */
+  hsn: string;
+  quotationPrefix: string;
+  billPrefix: string;
+  /** For bills already made elsewhere this financial year: the app goes on from this number. */
+  billStart: { year: string; number: number };
+  /** True until the owner goes live. Demo documents have a watermark and numbers of their own. */
+  demo: boolean;
+}
+
 export interface Settings extends BaseRecord {
   units: LengthUnit;
   materials: SheetMaterial[];
@@ -147,7 +172,9 @@ export interface Settings extends BaseRecord {
   margin: BasisPoints;
   gst: BasisPoints;
   sizePresets: Record<Product['type'], SizePresets>;
-  company: { name: string; address: string; gstin: string; stateCode: string };
+  company: Company;
+  /** Only without rates: changes when they do, so that a job can still tell that Setup has changed. */
+  ratesId?: string;
 }
 
 // ---------- Customers and products ----------
@@ -158,6 +185,8 @@ export interface Customer extends BaseRecord {
   address: string;
   /** GST state code. Decides CGST + SGST or IGST. '' until it is known. */
   stateCode: string;
+  /** For a business customer. */
+  gstin?: string;
 }
 
 /**
@@ -226,6 +255,8 @@ export interface ProductBase extends BaseRecord, MaterialSet {
   panelEdits?: Record<string, PanelEdit>;
   /** For sq.ft. pricing. */
   sqftRate?: Paise;
+  /** From the products list: what one unit is sold for, before GST, whatever it costs to make. */
+  fixedPrice?: Paise;
 }
 
 export interface Wardrobe extends ProductBase {

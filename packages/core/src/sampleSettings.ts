@@ -103,5 +103,11 @@ export const sampleSettings: Settings = {
     address: 'Demo address, Pune, Maharashtra',
     gstin: 'Demo (not registered)',
     stateCode: '27', // Maharashtra
+    phone: '', email: '', bankName: '', accountName: '', accountNumber: '', ifsc: '', upiId: '',
+    terms: '', hsn: '',
+    quotationPrefix: 'QTN',
+    billPrefix: 'SFI',
+    billStart: { year: '', number: 1 },
+    demo: true,
   },
 };

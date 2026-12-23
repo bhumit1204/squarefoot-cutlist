@@ -79,6 +79,7 @@ export function quotationAmounts(
     lines.forEach((line, i) => (line.amount = amounts[i]!));
   } else {
     order.products.forEach((product, i) => {
+      if (product.fixedPrice) return;
       if (!product.sqftRate) throw new Error(`${product.name} needs a sq.ft. rate`);
       const line = lines[i]!;
       line.sqftRate = product.sqftRate;
@@ -88,6 +89,11 @@ export function quotationAmounts(
       lines.at(-1)!.amount = Math.round((shares.extras * (10_000 + settings.margin)) / 10_000);
     }
   }
+
+  // What the others cost isn't affected.
+  order.products.forEach((product, i) => {
+    if (product.fixedPrice) lines[i]!.amount = product.fixedPrice * product.quantity;
+  });
 
   const taxable = lines.reduce((total, line) => total + line.amount, 0);
   const gst = splitGst(taxable, settings.gst, settings.company.stateCode, customer.stateCode);
