@@ -8,16 +8,21 @@
     "start": "tsx --disable-warning=ExperimentalWarning src/main.ts",
     "reset-password": "tsx --disable-warning=ExperimentalWarning src/resetPassword.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:vercel": "tsx buildVercel.ts",
+    "restore-backup": "tsx --disable-warning=ExperimentalWarning src/restoreBackup.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@hono/node-server": "^2.1.13",
     "@squarefoot/core": "workspace:*",
     "hono": "^5.0.5",
+    "postgres": "^4.3.0",
     "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

@@ -55,7 +55,7 @@ export function DetailsTab() {
           <TextField label="Terms" hint="Printed at the bottom" rows={4} value={company.terms} onChange={(terms) => change({ terms })} />
         </div>
       </Card>
-      <Card title="Backup" description="A copy of everything is made on this app’s computer every day, and the last 30 are kept. Now and then, also keep one on a pen drive.">
+      <Card title="Backup" description="One file with everything: jobs, bills, customers, products and users. Keep one on a pen drive now and then, in a safe place.">
         <LinkButton variant="secondary" href="/api/backup" download>Download a backup</LinkButton>
       </Card>
     </>

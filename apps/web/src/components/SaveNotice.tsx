@@ -8,7 +8,7 @@ export function SaveNotice() {
   if (state.status === 'offline') {
     return (
       <Notice tone="warning">
-        The computer that runs the app can’t be reached. Keep this window open: your changes are saved as soon as it is back.
+        The app can’t be reached. Keep this window open: your changes are saved as soon as the connection is back.
       </Notice>
     );
   }

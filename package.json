@@ -13,6 +13,8 @@
     "reset-password": "pnpm --silent --filter @squarefoot/server reset-password",
     "build": "pnpm --filter @squarefoot/web build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "build:vercel": "pnpm build && pnpm --filter @squarefoot/server build:vercel",
+    "restore-backup": "pnpm --silent --filter @squarefoot/server restore-backup"
   }
 }

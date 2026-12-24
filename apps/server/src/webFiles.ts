@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import { SECURITY_HEADERS } from './headers';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -24,8 +25,7 @@ export function readWebFiles(folder: string): Map<string, WebFile> {
         'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream',
         // Names in assets change with their content.
         'Cache-Control': address.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        'X-Content-Type-Options': 'nosniff',
-        'X-Frame-Options': 'DENY',
+        ...SECURITY_HEADERS,
       },
     });
   }

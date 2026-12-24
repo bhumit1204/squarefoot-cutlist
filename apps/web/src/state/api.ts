@@ -15,11 +15,11 @@ export async function api<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' 
       method, headers: { 'Content-Type': 'application/json' }, ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
-    throw new ApiError(0, 'The computer that runs the app can’t be reached');
+    throw new ApiError(0, 'The app can’t be reached');
   }
   const reply = (await response.json().catch(() => null)) as (T & { error?: string; code?: string }) | null;
   if (response.ok && reply) return reply;
   // Without a reply of its own, it is Vite saying that the server isn't there.
-  if (!reply?.error) throw new ApiError(0, 'The computer that runs the app can’t be reached');
+  if (!reply?.error) throw new ApiError(0, 'The app can’t be reached');
   throw new ApiError(response.status, reply.error, reply.code);
 }

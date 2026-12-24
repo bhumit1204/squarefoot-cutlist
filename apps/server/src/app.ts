@@ -1,15 +1,14 @@
-import { readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
-  priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type SessionInfo,
+  indianDate, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type SessionInfo,
   type Settings, type StartData, type User,
 } from '@squarefoot/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { stream } from 'hono/streaming';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { copyDb, inTransaction, type Db } from './db';
+import { makeBackup } from './backup';
+import type { Db } from './db';
 import { cancelBill, issueDocument, listDocuments, readDocument } from './documents';
 import { checkPassword, hashPassword, hashToken, MIN_PASSWORD, newToken } from './passwords';
 import { Problem } from './problem';
@@ -22,8 +21,9 @@ import {
 const COOKIE = 'squarefoot';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_DAYS = 30;
-/** Per login name and computer. */
-const TRIES = { count: 8, ms: 15 * 60 * 1000 };
+/** Wrong passwords for one login name from one computer, and for all names from one computer. */
+const TRIES = { forName: 8, forComputer: 40, ms: 15 * 60 * 1000 };
+const BACKUP_PART = 256 * 1024;
 const MAX_BODY = 20 * 1024 * 1024;
 
 export interface AppOptions {
@@ -31,13 +31,14 @@ export interface AppOptions {
   isLocal: (c: Context) => boolean;
   /** The computer the request comes from. */
   addressOf: (c: Context) => string;
+  /** On the internet, the login only goes over HTTPS. */
+  secure: boolean;
 }
 
 type Env = { Variables: { user: User } };
 
-export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
+export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
   const app = new Hono<Env>();
-  const failures = new Map<string, { count: number; until: number }>();
   /** Checked when the login name doesn't exist, so that it takes just as long. */
   const nobody = hashPassword(randomUUID());
 
@@ -60,24 +61,35 @@ export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
     await next();
   });
 
-  const currentUser = (c: Context): User | null => {
+  const currentUser = async (c: Context): Promise<User | null> => {
     const token = getCookie(c, COOKIE);
     if (!token) return null;
-    const session = db.prepare('SELECT userId FROM sessions WHERE tokenHash = ? AND expiresAt > ?')
-      .get(hashToken(token), new Date().toISOString());
-    const found = session && findUser(db, { id: session.userId as string });
+    const [session] = await db.query<{ userId: string }>(
+      'SELECT "userId" FROM squarefoot.sessions WHERE "tokenHash" = $1 AND "expiresAt" > $2', [hashToken(token), new Date().toISOString()],
+    );
+    const found = session && (await findUser(db, { id: session.userId }));
     if (!found?.active) return null;
     const { password: _, ...user } = found;
     return user;
   };
-  const logIn = (c: Context, user: User) => {
+  const logIn = async (c: Context, user: User) => {
     const token = newToken();
     const expires = new Date(Date.now() + SESSION_DAYS * DAY_MS);
-    db.prepare('DELETE FROM sessions WHERE expiresAt < ?').run(new Date().toISOString());
-    db.prepare('INSERT INTO sessions (tokenHash, userId, expiresAt) VALUES (?, ?, ?)').run(hashToken(token), user.id, expires.toISOString());
-    setCookie(c, COOKIE, token, {
-      httpOnly: true, sameSite: 'Strict', path: '/', expires, secure: new URL(c.req.url).protocol === 'https:',
-    });
+    await db.query('DELETE FROM squarefoot.sessions WHERE "expiresAt" < $1', [new Date().toISOString()]);
+    await db.query('INSERT INTO squarefoot.sessions ("tokenHash", "userId", "expiresAt") VALUES ($1, $2, $3)', [hashToken(token), user.id, expires.toISOString()]);
+    setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Strict', path: '/', expires, secure });
+  };
+  /** Counts a try, and gives how many there are in these 15 minutes. */
+  const countTry = async (key: string): Promise<number> => {
+    const time = Date.now();
+    const [row] = await db.query<{ count: number }>(
+      `INSERT INTO squarefoot.tries AS t (key, count, until) VALUES ($1, 1, $2)
+       ON CONFLICT (key) DO UPDATE SET count = CASE WHEN t.until < $3 THEN 1 ELSE t.count + 1 END,
+         until = CASE WHEN t.until < $3 THEN excluded.until ELSE t.until END
+       RETURNING count`,
+      [key, time + TRIES.ms, time],
+    );
+    return row!.count;
   };
   const checkNew = (password: unknown): string => {
     if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > 200) {
@@ -88,23 +100,20 @@ export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
 
   // Without being logged in
 
-  app.get('/api/session', (c) =>
-    c.json({ user: currentUser(c), needsSetup: !hasUsers(db), canSetUp: isLocal(c) } satisfies SessionInfo));
+  app.get('/api/session', async (c) =>
+    c.json({ user: await currentUser(c), needsSetup: !(await hasUsers(db)), canSetUp: isLocal(c) } satisfies SessionInfo));
 
   app.post('/api/setup', async (c) => {
     if (!isLocal(c)) throw new Problem(403, 'Do this on the computer that runs the app');
     const input = await c.req.json<{ name: unknown; username: unknown; password: unknown; data?: ImportData }>();
     const password = await hashPassword(checkNew(input.password));
-    if (hasUsers(db)) throw new Problem(400, 'The owner already exists. Log in instead.');
-    const owner = addUser(db, { ...input, role: 'owner' }, password);
-    try {
-      fillDb(db, owner, input.data);
-    } catch (error) {
-      // Start again from nothing, so that it can be tried without the old data.
-      inTransaction(db, () => ['jobs', 'customers', 'settings', 'users'].forEach((table) => db.exec(`DELETE FROM ${table}`)));
-      throw error;
-    }
-    logIn(c, owner);
+    const owner = await db.transaction(async (tx) => {
+      if (await hasUsers(tx)) throw new Problem(400, 'The owner already exists. Log in instead.');
+      const user = await addUser(tx, { ...input, role: 'owner' }, password);
+      await fillDb(tx, user, input.data);
+      return user;
+    });
+    await logIn(c, owner);
     return c.json({ ok: true });
   });
 
@@ -112,24 +121,22 @@ export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
     const { username, password } = await c.req.json<{ username: unknown; password: unknown }>();
     if (typeof username !== 'string' || typeof password !== 'string') throw new Problem(400, 'Enter your login name and password');
     const name = username.trim().toLowerCase();
-    const key = `${name} ${addressOf(c)}`;
-    const time = Date.now();
-    for (const [other, { until }] of failures) if (until < time) failures.delete(other);
-    const before = failures.get(key);
-    if (before && before.count >= TRIES.count) throw new Problem(429, 'Too many tries. Wait 15 minutes, or ask the owner for a new password.');
+    const [byName, byComputer] = [`${name.slice(0, 40)} ${addressOf(c)}`, addressOf(c)];
     // Counted before checking, so that many tries at once don't get through.
-    failures.set(key, { count: (before?.count ?? 0) + 1, until: time + TRIES.ms });
-    const user = findUser(db, { username: name });
+    if ((await countTry(byName)) > TRIES.forName || (await countTry(byComputer)) > TRIES.forComputer) {
+      throw new Problem(429, 'Too many tries. Wait 15 minutes, or ask the owner for a new password.');
+    }
+    const user = await findUser(db, { username: name });
     const isRight = await checkPassword(password.slice(0, 200), user?.password ?? (await nobody));
     if (!user || !isRight || !user.active) throw new Problem(401, 'The login name or password isn’t right');
-    failures.delete(key);
-    logIn(c, user);
+    await db.query('DELETE FROM squarefoot.tries WHERE key IN ($1, $2) OR until < $3', [byName, byComputer, Date.now()]);
+    await logIn(c, user);
     return c.json({ ok: true });
   });
 
-  app.post('/api/logout', (c) => {
+  app.post('/api/logout', async (c) => {
     const token = getCookie(c, COOKIE);
-    if (token) db.prepare('DELETE FROM sessions WHERE tokenHash = ?').run(hashToken(token));
+    if (token) await db.query('DELETE FROM squarefoot.sessions WHERE "tokenHash" = $1', [hashToken(token)]);
     deleteCookie(c, COOKIE, { path: '/' });
     return c.json({ ok: true });
   });
@@ -137,68 +144,68 @@ export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
   // For everyone who is logged in
 
   app.use('/api/*', async (c, next) => {
-    const user = currentUser(c);
+    const user = await currentUser(c);
     if (!user) throw new Problem(401, 'Log in again', 'login');
     c.set('user', user);
     await next();
   });
 
-  app.get('/api/start', (c) => {
+  app.get('/api/start', async (c) => {
     const user = c.get('user');
-    const { settings, version } = readSettings(db);
+    const [{ settings, version }, customers, jobs, catalogue] =
+      await Promise.all([readSettings(db), listCustomers(db), listJobs(db), listCatalogue(db)]);
     return c.json({
-      user, settings: settingsFor(db, user, settings), settingsVersion: version, customers: listCustomers(db), jobs: listJobs(db),
-      catalogue: listCatalogue(db),
+      user, settings: await settingsFor(db, user, settings), settingsVersion: version, customers, jobs, catalogue,
     } satisfies StartData);
   });
 
   app.post('/api/password', async (c) => {
     const { current, password } = await c.req.json<{ current: unknown; password: unknown }>();
     const user = c.get('user');
-    if (typeof current !== 'string' || !(await checkPassword(current, findUser(db, { id: user.id })!.password))) {
+    if (typeof current !== 'string' || !(await checkPassword(current, (await findUser(db, { id: user.id }))!.password))) {
       throw new Problem(400, 'Your current password isn’t right');
     }
-    changeUser(db, user.id, {}, await hashPassword(checkNew(password)));
-    logIn(c, user);
+    await changeUser(db, user.id, {}, await hashPassword(checkNew(password)));
+    await logIn(c, user);
     return c.json({ ok: true });
   });
 
   app.put('/api/customers/:id', async (c) => {
-    saveCustomer(db, { ...(await c.req.json<Customer>()), id: c.req.param('id') });
+    await saveCustomer(db, { ...(await c.req.json<Customer>()), id: c.req.param('id') });
     return c.json({ ok: true });
   });
-  app.delete('/api/customers/:id', (c) => {
-    deleteCustomer(db, c.req.param('id'));
+  app.delete('/api/customers/:id', async (c) => {
+    await deleteCustomer(db, c.req.param('id'));
     return c.json({ ok: true });
   });
 
-  app.get('/api/jobs/:id', (c) => {
-    const job = readJob(db, c.req.param('id'));
+  app.get('/api/jobs/:id', async (c) => {
+    const job = await readJob(db, c.req.param('id'));
     if (!job) throw new Problem(404, 'This job doesn’t exist');
-    return c.json({ order: orderFor(db, c.get('user'), job.order), version: job.version });
+    return c.json({ order: await orderFor(db, c.get('user'), job.order), version: job.version });
   });
   app.put('/api/jobs/:id', async (c) => {
     const { order, version } = await c.req.json<{ order: Order; version: number }>();
-    return c.json(saveJob(db, c.get('user'), { ...order, id: c.req.param('id') }, version));
+    return c.json(await saveJob(db, c.get('user'), { ...order, id: c.req.param('id') }, version));
   });
 
   /** The price for staff, whose browser doesn't have the rates to work it out. */
   app.post('/api/price', async (c) => {
     const input = await c.req.json<{ order: Order; perMaterial: MaterialUsage[]; pricing: PricingMode; stateCode: string }>();
     if (!isOrder(input.order) || !Array.isArray(input.perMaterial)) throw new Problem(400, 'The job isn’t complete');
-    const order = withRates(db, c.get('user'), input.order, readJob(db, input.order.id)?.order);
+    const order = await withRates(db, c.get('user'), input.order, (await readJob(db, input.order.id))?.order);
     const { amounts, noRate } = priceJob(
       order, { sheets: [], unplaced: [], perMaterial: input.perMaterial }, { stateCode: input.stateCode }, input.pricing,
     );
     return c.json({ amounts, noRate });
   });
 
-  app.get('/api/documents', (c) => c.json(listDocuments(db)));
-  app.get('/api/documents/:id', (c) => c.json(readDocument(db, c.get('user'), c.req.param('id'))));
-  app.post('/api/documents', async (c) => c.json(issueDocument(db, c.get('user'), await c.req.json(), new Date())));
+  app.get('/api/documents', async (c) => c.json(await listDocuments(db)));
+  app.get('/api/documents/:id', async (c) => c.json(await readDocument(db, c.get('user'), c.req.param('id'))));
+  app.post('/api/documents', async (c) => c.json(await issueDocument(db, c.get('user'), await c.req.json(), new Date())));
   app.post('/api/documents/:id/cancel', async (c) => {
     const { reason } = await c.req.json<{ reason: unknown }>();
-    return c.json(cancelBill(db, c.get('user'), c.req.param('id'), reason, new Date()));
+    return c.json(await cancelBill(db, c.get('user'), c.req.param('id'), reason, new Date()));
   });
 
   // Only for the owner
@@ -211,43 +218,40 @@ export function createApp(db: Db, { isLocal, addressOf }: AppOptions) {
 
   app.put('/api/settings', async (c) => {
     const { settings, version } = await c.req.json<{ settings: Settings; version: number }>();
-    return c.json({ version: saveSettings(db, settings, version) });
+    return c.json({ version: await saveSettings(db, settings, version) });
   });
 
-  app.get('/api/users', (c) => c.json(listUsers(db)));
+  app.get('/api/users', async (c) => c.json(await listUsers(db)));
   app.post('/api/users', async (c) => {
     const input = await c.req.json<{ name: unknown; username: unknown; role: unknown; password: unknown }>();
-    return c.json(addUser(db, input, await hashPassword(checkNew(input.password))));
+    return c.json(await addUser(db, input, await hashPassword(checkNew(input.password))));
   });
   app.patch('/api/users/:id', async (c) => {
     const { password, ...changes } = await c.req.json<{ name?: unknown; role?: unknown; active?: unknown; password?: unknown }>();
     const hash = password === undefined ? undefined : await hashPassword(checkNew(password));
-    const user = changeUser(db, c.req.param('id'), changes, hash);
+    const user = await changeUser(db, c.req.param('id'), changes, hash);
     // The owner's own new password shouldn't log them out.
-    if (hash && user.id === c.get('user').id) logIn(c, user);
+    if (hash && user.id === c.get('user').id) await logIn(c, user);
     return c.json(user);
   });
 
   app.put('/api/catalogue/:id', async (c) => {
-    saveCatalogueItem(db, { ...(await c.req.json<CatalogueItem>()), id: c.req.param('id') });
+    await saveCatalogueItem(db, { ...(await c.req.json<CatalogueItem>()), id: c.req.param('id') });
     return c.json({ ok: true });
   });
-  app.delete('/api/catalogue/:id', (c) => {
-    deleteCatalogueItem(db, c.req.param('id'));
+  app.delete('/api/catalogue/:id', async (c) => {
+    await deleteCatalogueItem(db, c.req.param('id'));
     return c.json({ ok: true });
   });
 
-  app.get('/api/backup', (c) => {
-    const file = join(tmpdir(), `squarefoot-${randomUUID()}.db`);
-    try {
-      copyDb(db, file);
-      const name = `squarefoot-${new Date().toISOString().slice(0, 10)}.db`;
-      return c.body(readFileSync(file), 200, {
-        'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${name}"`,
-      });
-    } finally {
-      rmSync(file, { force: true });
-    }
+  app.get('/api/backup', async (c) => {
+    const file = await makeBackup(db);
+    c.header('Content-Type', 'application/gzip');
+    c.header('Content-Disposition', `attachment; filename="squarefoot-${indianDate(new Date())}.json.gz"`);
+    // In parts, as Vercel doesn't send large answers in one go.
+    return stream(c, async (to) => {
+      for (let at = 0; at < file.length; at += BACKUP_PART) await to.write(file.subarray(at, at + BACKUP_PART));
+    });
   });
 
   return app;

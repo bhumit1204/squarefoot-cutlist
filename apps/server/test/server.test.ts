@@ -1,14 +1,18 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   sampleCustomers, sampleOrder, sampleSettings, saveProduct, type DocumentSummary, type JobSummary, type Order, type SavedDocument,
   type StartData, type User,
 } from '@squarefoot/core';
-import { beforeEach, expect, test } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../src/app';
-import { backUp, openDb, type Db } from '../src/db';
+import { backUpDaily, makeBackup, readBackup, restore } from '../src/backup';
+import { connectPostgres, migrate, wrapPglite, type Db } from '../src/db';
 import { issueDocument } from '../src/documents';
+import { moveOldData } from '../src/oldData';
 
 const PASSWORD = 'correct horse';
 let db: Db;
@@ -46,10 +50,20 @@ const issue = (who: Browser, kind: string, version: number, jobId = sampleOrder.
   who<SavedDocument & { error?: string }>('POST', '/api/documents', { jobId, version, kind, pricing: 'cost' });
 const newRecord = () => ({ id: crypto.randomUUID(), createdAt: '', updatedAt: '' });
 
-beforeEach(() => {
-  db = openDb(':memory:');
+/** Set TEST_DATABASE_URL to use a real Postgres. Its `squarefoot` schema is deleted, so never use one with data. */
+beforeAll(async () => {
+  const url = process.env.TEST_DATABASE_URL;
+  db = url ? connectPostgres(url) : wrapPglite(await PGlite.create());
+});
+afterAll(() => db.close());
+const startEmpty = async () => {
+  await db.query('DROP SCHEMA IF EXISTS squarefoot CASCADE');
+  await migrate(db);
+};
+beforeEach(async () => {
+  await startEmpty();
   isLocal = true;
-  app = createApp(db, { isLocal: () => isLocal, addressOf: () => 'test' });
+  app = createApp(db, { isLocal: () => isLocal, addressOf: () => 'test', secure: false });
 });
 
 test('nothing can be read without logging in', async () => {
@@ -82,7 +96,7 @@ test('logging in and out', async () => {
   expect((await other('GET', '/api/start')).status).toBe(401);
   expect((await owner('GET', '/api/start')).status).toBe(200);
   // Neither the password nor the session itself is in the database.
-  const kept = JSON.stringify([db.prepare('SELECT * FROM users').all(), db.prepare('SELECT * FROM sessions').all()]);
+  const kept = JSON.stringify([await db.query('SELECT * FROM squarefoot.users'), await db.query('SELECT * FROM squarefoot.sessions')]);
   expect(kept).not.toContain(PASSWORD);
 });
 
@@ -217,12 +231,12 @@ test('real bills need a complete company, and start a series of their own', asyn
   await save({ address: '1 Main Road', gstin: '27AAPFU0939F1ZV', hsn: '9403', billStart: { year: '26-27', number: 57 } }, 2);
   // By the date in India
   const make = (at: string) => issueDocument(db, user, { jobId: sampleOrder.id, version: 1, kind: 'bill', pricing: 'cost' }, new Date(at));
-  const bill = make('2027-03-31T18:00:00Z');
+  const bill = await make('2027-03-31T18:00:00Z');
   expect([bill.number, bill.date, bill.demo]).toEqual(['SFI/26-27/0057', '2027-03-31', false]);
   await owner('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Test' });
-  expect(make('2027-03-31T18:29:00Z').number).toBe('SFI/26-27/0058');
-  db.exec("UPDATE documents SET cancelledAt = 'x', cancelledBy = '', cancelReason = ''");
-  expect(make('2027-03-31T18:31:00Z').number).toBe('SFI/27-28/0001');
+  expect((await make('2027-03-31T18:29:00Z')).number).toBe('SFI/26-27/0058');
+  await db.query(`UPDATE squarefoot.documents SET "cancelledAt" = 'x', "cancelledBy" = '', "cancelReason" = ''`);
+  expect((await make('2027-03-31T18:31:00Z')).number).toBe('SFI/27-28/0001');
 });
 
 test('the last owner cannot be removed, and someone who left is logged out', async () => {
@@ -251,14 +265,93 @@ test('the jobs of a browser come along at the first start', async () => {
   expect(start.jobs.find((j) => j.number === 'A-7')!.customerName).toBe('Mine');
 });
 
+test('many bills at the same moment each get their own number', async () => {
+  const owner = await withOwner();
+  const jobs = Array.from({ length: 6 }, (_, i) => ({ ...sampleOrder, ...newRecord(), number: `M-${i}` }));
+  await Promise.all(jobs.map((job) => owner('PUT', `/api/jobs/${job.id}`, { order: job, version: 0 })));
+  const bills = await Promise.all(jobs.map((job) => issue(owner, 'bill', 1, job.id)));
+  expect(bills.map((b) => b.body.number.slice(-4)).sort()).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+  // Two clicks for one job make one bill.
+  const { body } = await owner('PUT', `/api/jobs/${jobs[0]!.id}`, { order: jobs[0], version: 1 });
+  const id = sampleOrder.id;
+  expect(body.version).toBe(2);
+  const twice = await Promise.all([issue(owner, 'bill', 1, id), issue(owner, 'bill', 1, id)]);
+  expect(twice.map((b) => b.status).sort()).toEqual([200, 400]);
+});
+
+test('a job saved by two people at the same moment is saved once', async () => {
+  const owner = await withOwner();
+  const job = await openJob(owner);
+  const saves = await Promise.all([1, 2, 3].map(() => owner('PUT', `/api/jobs/${job.order.id}`, job)));
+  expect(saves.map((s) => s.status).sort()).toEqual([200, 409, 409]);
+});
+
+test('on the internet, the login only goes over HTTPS', async () => {
+  app = createApp(db, { isLocal: () => true, addressOf: () => 'test', secure: true });
+  const { set } = await browser()('POST', '/api/setup', { name: 'Owner', username: 'owner', password: PASSWORD });
+  expect(set).toMatch(/; Secure/);
+});
+
+test('a backup can be put in a new database, and not in one that is used', async () => {
+  const owner = await withOwner();
+  await withStaff(owner);
+  const bill = (await issue(owner, 'bill', 1)).body;
+  const before = (await owner<StartData>('GET', '/api/start')).body;
+  const response = await app.request('/api/backup', { headers: { cookie: '' } });
+  expect(response.status).toBe(401);
+  const file = await makeBackup(db);
+  await expect(restore(db, readBackup(file))).rejects.toThrow('already in use');
+  expect(() => readBackup(file.subarray(0, file.length - 200))).toThrow('complete backup');
+
+  await startEmpty();
+  await restore(db, readBackup(file));
+  const again = browser();
+  expect((await again('POST', '/api/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  expect((await again<StartData>('GET', '/api/start')).body).toEqual(before);
+  expect((await again<SavedDocument>('GET', `/api/documents/${bill.id}`)).body).toEqual(bill);
+  await again('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Test' });
+  expect((await issue(again, 'bill', 1)).body.number).toMatch(/0002$/);
+});
+
+test('what was kept in SQLite is moved once', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'squarefoot-'));
+  try {
+    const old = new DatabaseSync(join(folder, 'squarefoot.db'));
+    old.exec(`
+      CREATE TABLE users (id TEXT, username TEXT, name TEXT, role TEXT, active INTEGER, password TEXT, createdAt TEXT, updatedAt TEXT);
+      CREATE TABLE settings (id INTEGER, version INTEGER, data TEXT);
+      CREATE TABLE secrets (name TEXT, value TEXT);
+      CREATE TABLE customers (id TEXT, data TEXT, updatedAt TEXT);
+      CREATE TABLE jobs (id TEXT, number TEXT, customerId TEXT, version INTEGER, data TEXT, products INTEGER, updatedAt TEXT, updatedBy TEXT);
+      CREATE TABLE documents (id TEXT, kind TEXT, number TEXT, revision INTEGER, demo INTEGER, year TEXT, sequence INTEGER, date TEXT,
+        jobId TEXT, jobNumber TEXT, customerName TEXT, customerPhone TEXT, total INTEGER, cost INTEGER, data TEXT, createdBy TEXT,
+        createdAt TEXT, cancelledAt TEXT, cancelledBy TEXT, cancelReason TEXT);
+      CREATE TABLE catalogue (id TEXT, code TEXT, data TEXT);
+      INSERT INTO users VALUES ('u1', 'asha', 'Asha', 'owner', 1, 'x:y', '', ''), ('u2', 'ravi', 'Ravi', 'staff', 0, 'x:y', '', '');
+      INSERT INTO secrets VALUES ('rates', 'abc');
+      INSERT INTO documents VALUES ('d1', 'bill', 'DEMO-SFI/26-27/0001', 1, 1, '26-27', 1, '2026-12-24', 'j', 'JOB-1', 'A', '', 4841800, 1,
+        '{}', 'Asha', '', NULL, NULL, NULL);
+    `);
+    old.close();
+    expect(await moveOldData(db, folder)).toBe(true);
+    expect(await db.query('SELECT username, active FROM squarefoot.users ORDER BY username'))
+      .toEqual([{ username: 'asha', active: true }, { username: 'ravi', active: false }]);
+    expect(await db.query('SELECT number, demo FROM squarefoot.documents')).toEqual([{ number: 'DEMO-SFI/26-27/0001', demo: true }]);
+    expect(readdirSync(folder)).toEqual(['squarefoot-old.db']);
+    expect(await moveOldData(db, folder)).toBe(false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('one backup a day, and the last 30 are kept', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'squarefoot-'));
   try {
-    for (let day = 1; day <= 31; day++) backUp(db, folder, `2027-01-${String(day).padStart(2, '0')}`);
-    backUp(db, folder, '2027-01-31');
+    for (let day = 1; day <= 31; day++) await backUpDaily(db, folder, `2027-01-${String(day).padStart(2, '0')}`);
+    await backUpDaily(db, folder, '2027-01-31');
     const names = readdirSync(folder).sort();
-    expect([names.length, names[0]]).toEqual([30, 'squarefoot-2027-01-02.db']);
-    expect(openDb(join(folder, names[29]!)).prepare('SELECT count(*) AS n FROM users').get()).toMatchObject({ n: 0 });
+    expect([names.length, names[0]]).toEqual([30, 'squarefoot-2027-01-02.json.gz']);
+    expect(readBackup(readFileSync(join(folder, names[29]!))).users).toEqual([]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

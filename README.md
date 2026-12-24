@@ -1,6 +1,6 @@
 # SquareFoot Innovations: cut list, optimizer and billing
 
-The app runs on one computer in the office, and the others open it in their browser. It has three parts: `apps/web` (the screens), `apps/server` (logins, jobs, bills and the products list, kept in one database file) and `packages/core` (sizes, cut list, sheet optimizer, costing, GST and numbering).
+The app runs in the browser, with its data in Supabase. It can be hosted on Vercel, or run on a computer in the office. It has three parts: `apps/web` (the screens), `apps/server` (logins, jobs, bills and the products list, in a Postgres database) and `packages/core` (sizes, cut list, sheet optimizer, costing, GST and numbering).
 
 ## Setup
 
@@ -14,15 +14,19 @@ pnpm test
 pnpm typecheck
 ```
 
-Both use the same data. The first time, the app asks you to make the owner's login. That only works on the computer that runs it.
+Both use the same data. Without a `.env` file, that is a small database of its own in the `data` folder, for trying things out. The first time, the app asks you to make the owner's login. That only works on the computer that runs it, never over the internet.
 
 **Used the demo before?** Its jobs are in your browser, under port 5173. Do the first start with `pnpm dev` in that same browser, and leave the box ticked that brings them along. After that, use `pnpm start`.
 
-**Other computers** need to be on the same network, and Windows may ask to allow Node.js through the firewall. Allow private networks only. On the office network the pages and passwords aren't encrypted, so use passwords you use nowhere else. To use the app over the internet, it needs a host with HTTPS first.
+**Other computers** need to be on the same network, and Windows may ask to allow Node.js through the firewall. Allow private networks only. On the office network the pages and passwords aren't encrypted, so use passwords you use nowhere else. Over the internet, use Vercel, which encrypts everything.
 
-**Data and backups** are in the `data` folder, which is never committed to git. A copy is made each day in `data/backups`, and the last 30 are kept. **My company → Download a backup** gives one to keep somewhere else. To put one back, stop the app, replace `data/squarefoot.db` with it, and delete `squarefoot.db-wal` and `squarefoot.db-shm` if they are there.
+**Backups:** when the app runs on a computer, it saves one each day in `data/backups` and keeps the last 30. **My company → Download a backup** gives one at any time, also on Vercel. A backup can be put in a new, empty database:
 
-**Forgot the owner's password?** Run this on the computer that runs the app, with the login name:
+```bash
+pnpm restore-backup squarefoot-2026-12-24.json.gz
+```
+
+**Forgot the owner's password?** Run this with the login name. Without Supabase, stop the app first.
 
 ```bash
 pnpm reset-password owner
@@ -33,6 +37,29 @@ pnpm reset-password owner
 `packages/core` is plain TypeScript with no React or browser code, so that Electron and React Native can use it later. Lengths are whole mm, money is whole paise, and edge band and sunmica thickness is whole microns. Sizes are shown in the unit chosen in Setup but always kept in mm.
 
 The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view is shown, and is part of the build, so it works without internet.
+
+## Supabase
+
+1. Make a project at supabase.com, in the region Mumbai (`ap-south-1`).
+2. Choose **Connect → Transaction pooler** and copy the address. Put your database password in it. If the password has signs such as `@`, `#` or `/`, make one with only letters and digits instead.
+3. Copy `.env.example` to `.env` and put the address after `DATABASE_URL=`.
+4. Run `pnpm start`. The tables are made by themselves.
+
+**To bring along what you made before**, first download a backup under My company. After step 3, run `pnpm restore-backup` with that file, and only then `pnpm start`. This works only while the new database has no owner yet.
+
+The tables are in a schema named `squarefoot`, which Supabase's own web API doesn't show, and only the server reads them. Leave that schema out of **Exposed schemas** in Supabase.
+
+Supabase's free plan pauses a project after a week without use and has no backups. Use a paid plan for real bills.
+
+## Vercel
+
+Do the Supabase steps first and make the owner's login from your computer, as nobody can do that over the internet.
+
+1. On vercel.com, import this GitHub repository. Leave the build settings as they are: they come from `vercel.json`.
+2. Under **Environment Variables**, add `DATABASE_URL` with the same address as in `.env`.
+3. Deploy, and open the address Vercel shows. Every push to `main` updates it.
+
+`pnpm build:vercel` makes what Vercel hosts, in `.vercel/output`: the web app as files, and the server as one function in Mumbai. Sheets are laid out in the browser. The server only does so to check the amounts when a quotation or bill is saved. Vercel's free plan is only for non-commercial use.
 
 ## Build progress
 
@@ -51,6 +78,7 @@ The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view 
 - [x] g. Quick quote: job materials, product cards, size buttons, remembered choices
 - [x] h. Client changes: units, custom units by dragging, 3D, sunmica, materials per part, drawings on the bill
 - [x] i. Server with logins, My company, products list, stickers, saved bills and quotations
+- [x] j. Postgres for Supabase, and hosting on Vercel
 
 ## Getting around
 

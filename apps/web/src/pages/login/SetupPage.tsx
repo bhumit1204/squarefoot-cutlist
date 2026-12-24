@@ -21,7 +21,7 @@ export function SetupPage({ canSetUp, onDone }: { canSetUp: boolean; onDone: () 
   if (!canSetUp) {
     return (
       <WelcomeFrame title="Not set up yet">
-        <p>First open the app on the computer that runs it, and make the owner’s login there. Then this computer can log in as well.</p>
+        <p>First make the owner’s login on the computer where the app is installed. Then you can log in here as well.</p>
         <Button variant="primary" onClick={onDone}>Try again</Button>
       </WelcomeFrame>
     );

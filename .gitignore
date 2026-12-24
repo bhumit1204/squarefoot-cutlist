@@ -10,3 +10,11 @@ coverage/
 *.db
 *.db-wal
 *.db-shm
+*.json.gz
+
+# Passwords and keys
+.env
+.env.*
+!.env.example
+
+.vercel/

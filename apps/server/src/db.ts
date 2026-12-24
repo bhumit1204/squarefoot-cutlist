@@ -1,86 +1,165 @@
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { PGlite, Transaction } from '@electric-sql/pglite';
+import postgres from 'postgres';
 
-/** Each step runs once, in order. Only add to the end, so that existing databases can follow. */
+export type Row = Record<string, unknown>;
+
+/** The one way to the database, whether that is Supabase or the one built in. */
+export interface Db {
+  query<T = Row>(sql: string, params?: (string | number | boolean | null)[]): Promise<T[]>;
+  /**
+   * All of it is saved, or nothing. Changes wait for each other, so what is checked first stays
+   * true. Use only the `Db` it passes on inside. Inside another transaction, it is part of that one.
+   */
+  transaction<T>(work: (tx: Db) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/**
+ * Each step runs once, in order. Only add to the end, so that existing databases can follow.
+ * The tables are in a schema of their own, as Supabase puts what is in `public` on the internet.
+ */
 const MIGRATIONS = [
-  `
-  CREATE TABLE users (
-    id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('owner', 'staff')), active INTEGER NOT NULL DEFAULT 1,
-    password TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
-  ) STRICT;
-  CREATE TABLE sessions (
-    tokenHash TEXT PRIMARY KEY, userId TEXT NOT NULL REFERENCES users(id), expiresAt TEXT NOT NULL
-  ) STRICT;
-  -- One row. The settings, with the company details.
-  CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data TEXT NOT NULL) STRICT;
-  -- Random texts made on the first start.
-  CREATE TABLE secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-  INSERT INTO secrets VALUES ('rates', lower(hex(randomblob(16))));
-  CREATE TABLE customers (id TEXT PRIMARY KEY, data TEXT NOT NULL, updatedAt TEXT NOT NULL) STRICT;
-  CREATE TABLE jobs (
-    id TEXT PRIMARY KEY, number TEXT NOT NULL UNIQUE, customerId TEXT, version INTEGER NOT NULL,
-    data TEXT NOT NULL, products INTEGER NOT NULL, updatedAt TEXT NOT NULL, updatedBy TEXT NOT NULL
-  ) STRICT;
-  -- Kept as they were made. Only the three cancel columns are ever filled in later.
-  CREATE TABLE documents (
-    id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('quotation', 'bill')), number TEXT NOT NULL,
-    revision INTEGER NOT NULL, demo INTEGER NOT NULL, year TEXT NOT NULL, sequence INTEGER NOT NULL,
-    date TEXT NOT NULL, jobId TEXT NOT NULL, jobNumber TEXT NOT NULL, customerName TEXT NOT NULL,
-    customerPhone TEXT NOT NULL, total INTEGER NOT NULL, cost INTEGER NOT NULL, data TEXT NOT NULL,
-    createdBy TEXT NOT NULL, createdAt TEXT NOT NULL,
-    cancelledAt TEXT, cancelledBy TEXT, cancelReason TEXT,
-    UNIQUE (kind, number, revision), UNIQUE (kind, demo, year, sequence, revision)
-  ) STRICT;
-  CREATE INDEX documentsOfJob ON documents (jobId, kind);
-  CREATE TABLE catalogue (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, data TEXT NOT NULL) STRICT;
-  `,
+  [
+    `CREATE TABLE squarefoot.users (
+      id text PRIMARY KEY, username text NOT NULL UNIQUE, name text NOT NULL,
+      role text NOT NULL CHECK (role IN ('owner', 'staff')), active boolean NOT NULL DEFAULT true,
+      password text NOT NULL, "createdAt" text NOT NULL, "updatedAt" text NOT NULL
+    )`,
+    `CREATE TABLE squarefoot.sessions (
+      "tokenHash" text PRIMARY KEY, "userId" text NOT NULL REFERENCES squarefoot.users(id), "expiresAt" text NOT NULL
+    )`,
+    // Wrong passwords, by login name and by computer. Times are in ms.
+    'CREATE TABLE squarefoot.tries (key text PRIMARY KEY, count integer NOT NULL, until bigint NOT NULL)',
+    // One row. The settings, with the company details.
+    'CREATE TABLE squarefoot.settings (id integer PRIMARY KEY CHECK (id = 1), version integer NOT NULL, data text NOT NULL)',
+    // Random texts made on the first start.
+    'CREATE TABLE squarefoot.secrets (name text PRIMARY KEY, value text NOT NULL)',
+    `INSERT INTO squarefoot.secrets VALUES ('rates', gen_random_uuid()::text)`,
+    'CREATE TABLE squarefoot.customers (id text PRIMARY KEY, data text NOT NULL, "updatedAt" text NOT NULL)',
+    `CREATE TABLE squarefoot.jobs (
+      id text PRIMARY KEY, number text NOT NULL UNIQUE, "customerId" text, version integer NOT NULL,
+      data text NOT NULL, products integer NOT NULL, "updatedAt" text NOT NULL, "updatedBy" text NOT NULL
+    )`,
+    // Kept as they were made. Only the three cancel columns are ever filled in later.
+    `CREATE TABLE squarefoot.documents (
+      seq bigint GENERATED ALWAYS AS IDENTITY,
+      id text PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('quotation', 'bill')), number text NOT NULL,
+      revision integer NOT NULL, demo boolean NOT NULL, year text NOT NULL, sequence integer NOT NULL,
+      date text NOT NULL, "jobId" text NOT NULL, "jobNumber" text NOT NULL, "customerName" text NOT NULL,
+      "customerPhone" text NOT NULL, total bigint NOT NULL, cost bigint NOT NULL, data text NOT NULL,
+      "createdBy" text NOT NULL, "createdAt" text NOT NULL,
+      "cancelledAt" text, "cancelledBy" text, "cancelReason" text,
+      UNIQUE (kind, number, revision), UNIQUE (kind, demo, year, sequence, revision)
+    )`,
+    'CREATE INDEX "documentsOfJob" ON squarefoot.documents ("jobId", kind)',
+    'CREATE TABLE squarefoot.catalogue (id text PRIMARY KEY, code text NOT NULL, data text NOT NULL)',
+    'CREATE UNIQUE INDEX "catalogueCode" ON squarefoot.catalogue (lower(code))',
+    // A second lock on the door: only the app's own login to the database can read them.
+    ...['users', 'sessions', 'tries', 'settings', 'secrets', 'customers', 'jobs', 'documents', 'catalogue']
+      .map((table) => `ALTER TABLE squarefoot.${table} ENABLE ROW LEVEL SECURITY`),
+  ],
 ];
 
-export type Db = DatabaseSync;
+/** Any number, as long as every copy of the server uses the same. */
+const LOCK = 'SELECT pg_advisory_xact_lock(7316)';
 
-/** @param file a path, or ':memory:' for tests */
-export function openDb(file: string): Db {
-  const db = new DatabaseSync(file);
-  // Other computers can read while one writes, and a power cut can't damage the file.
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
-  const { user_version: done } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+/** Makes the tables, or brings them up to date. */
+export async function migrate(db: Db): Promise<void> {
+  const doneIn = async (at: Db) => {
+    const [found] = await at.query("SELECT to_regclass('squarefoot.migrations') IS NOT NULL AS exists");
+    if (!found!.exists) return 0;
+    const [last] = await at.query<{ done: number }>('SELECT coalesce(max(id), 0) AS done FROM squarefoot.migrations');
+    return last!.done;
+  };
+  const done = await doneIn(db);
   if (done > MIGRATIONS.length) throw new Error('This database was made by a newer version of the app. Update the app first.');
-  MIGRATIONS.slice(done).forEach((sql, i) => {
-    inTransaction(db, () => {
-      db.exec(sql);
-      db.exec(`PRAGMA user_version = ${done + i + 1}`);
-    });
+  if (done === MIGRATIONS.length) return;
+  await db.transaction(async (tx) => {
+    // Another copy of the server may have done it while this one waited.
+    const from = await doneIn(tx);
+    if (from === 0) {
+      await tx.query('CREATE SCHEMA IF NOT EXISTS squarefoot');
+      await tx.query('CREATE TABLE IF NOT EXISTS squarefoot.migrations (id integer PRIMARY KEY)');
+      await tx.query('ALTER TABLE squarefoot.migrations ENABLE ROW LEVEL SECURITY');
+    }
+    for (const [i, statements] of MIGRATIONS.slice(from).entries()) {
+      for (const statement of statements) await tx.query(statement);
+      await tx.query('INSERT INTO squarefoot.migrations (id) VALUES ($1)', [from + i + 1]);
+    }
   });
-  return db;
 }
 
-/** All of it is saved, or nothing. */
-export function inTransaction<T>(db: Db, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
+/** Supabase, or any other Postgres. */
+export function connectPostgres(url: string): Db {
+  const isHere = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+  const sql = postgres(url, {
+    // Supabase shares its connections between requests, so nothing may be kept on them.
+    prepare: false, max: 4, idle_timeout: 20, connect_timeout: 15, onnotice: () => {},
+    ssl: isHere ? false : 'require',
+  });
+  const wrap = (on: Pick<postgres.Sql, 'unsafe'>, transaction?: Db['transaction']): Db => {
+    const db: Db = {
+      query: async <T>(text: string, params: (string | number | boolean | null)[] = []) =>
+        [...(await on.unsafe(text, params))] as unknown as T[],
+      transaction: transaction ?? ((work) => work(db)),
+      close: () => sql.end({ timeout: 5 }),
+    };
+    return db;
+  };
+  return wrap(sql, async (work) => {
+    let result!: Awaited<ReturnType<typeof work>>;
+    await sql.begin(async (tx) => {
+      await tx.unsafe(LOCK);
+      result = await work(wrap(tx));
+    });
     return result;
+  });
+}
+
+/** For tests, and for trying the app without Supabase. */
+export function wrapPglite(pglite: PGlite): Db {
+  const wrap = (on: Pick<PGlite | Transaction, 'query'>, transaction?: Db['transaction']): Db => {
+    const db: Db = {
+      query: async <T>(text: string, params: (string | number | boolean | null)[] = []) => (await on.query<T>(text, params)).rows,
+      transaction: transaction ?? ((work) => work(db)),
+      close: () => pglite.close(),
+    };
+    return db;
+  };
+  return wrap(pglite, async (work) => {
+    let result!: Awaited<ReturnType<typeof work>>;
+    await pglite.transaction(async (tx) => {
+      result = await work(wrap(tx));
+    });
+    return result;
+  });
+}
+
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
   } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
-}
+};
 
-const BACKUPS_KEPT = 30;
-
-/** Copies the database, also while it is in use. */
-export function copyDb(db: Db, file: string): void {
-  db.prepare('VACUUM INTO ?').run(file);
-}
-
-/** One copy a day, keeping the last 30. */
-export function backUp(db: Db, folder: string, date: string): void {
+/** The database built into the app, in a folder. Only one program at a time can have it open. */
+export async function openLocal(folder: string): Promise<Db> {
   mkdirSync(folder, { recursive: true });
-  const ours = () => readdirSync(folder).filter((name) => /^squarefoot-\d{4}-\d\d-\d\d\.db$/.test(name)).sort();
-  const name = `squarefoot-${date}.db`;
-  if (!ours().includes(name)) copyDb(db, join(folder, name));
-  for (const old of ours().slice(0, -BACKUPS_KEPT)) rmSync(join(folder, old));
+  const lock = join(folder, 'in-use.txt');
+  const other = existsSync(lock) ? Number(readFileSync(lock, 'utf8')) : 0;
+  if (other && other !== process.pid && isRunning(other)) throw new Error('The app is running already. Stop it first, with Ctrl+C in its window.');
+  writeFileSync(lock, String(process.pid));
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = wrapPglite(await PGlite.create(join(folder, 'db')));
+  return {
+    ...db,
+    close: async () => {
+      await db.close();
+      rmSync(lock, { force: true });
+    },
+  };
 }
