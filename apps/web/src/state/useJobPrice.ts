@@ -13,6 +13,8 @@ interface Price {
   amounts: QuotationAmounts | null;
   /** The products that still need a rate for sq.ft. pricing. */
   noRate: Product[];
+  /** What is used and has no price in Setup. */
+  noPrice: string[];
   /** What it costs to make. Only for the owner. */
   cost?: CostBreakdown;
   /** Why there are no amounts. */
@@ -20,12 +22,12 @@ interface Price {
   /** Panels that fit on no sheet. */
   unplaced: UnplacedPanel[];
 }
-type Amounts = Pick<Price, 'amounts' | 'noRate' | 'cost'>;
+type Amounts = Pick<Price, 'amounts' | 'noRate' | 'noPrice' | 'cost'>;
 
-const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, noRate: [], unplaced: [], ...(reason && { reason }) });
+const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, noRate: [], noPrice: [], unplaced: [], ...(reason && { reason }) });
 
 /** For staff who don't make quotations or bills. */
-const NO_PRICES: Amounts = { amounts: null, noRate: [] };
+const NO_PRICES: Amounts = { amounts: null, noRate: [], noPrice: [] };
 
 /** The amounts of the job on screen. null while they are worked out. */
 function useAmounts(): Amounts | 'failed' | null {
@@ -75,11 +77,11 @@ export function useJobPrice(): Price & { old: boolean } {
         const isLaminate = ({ materialId }: { materialId: string }) => layout.order.settingsSnapshot.laminates.some((l) => l.id === materialId);
         const laminateSheets = layout.result.sheets.filter(isLaminate).length;
         const counts = { sheets: layout.result.sheets.length - laminateSheets, laminateSheets, unplaced };
-        if (unplaced.length > 0) return { ...counts, amounts: null, noRate: [], reason: 'Some panels don’t fit' };
+        if (unplaced.length > 0) return { ...counts, amounts: null, noRate: [], noPrice: [], reason: 'Some panels don’t fit' };
         if (!amounts) return null;
-        if (amounts === 'failed') return { ...counts, amounts: null, noRate: [], reason: 'No connection' };
+        if (amounts === 'failed') return { ...counts, amounts: null, noRate: [], noPrice: [], reason: 'No connection' };
         if (amounts === NO_PRICES) return { ...counts, ...amounts };
-        return { ...counts, ...amounts, ...(!amounts.amounts && { reason: 'Sq.ft. rate missing' }) };
+        return { ...counts, ...amounts, ...(!amounts.amounts && { reason: amounts.noPrice.length > 0 ? 'Price missing in Setup' : 'Sq.ft. rate missing' }) };
       }
     }
   }, [layout, amounts]);

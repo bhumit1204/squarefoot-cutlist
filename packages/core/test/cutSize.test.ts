@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cutSize, sampleSettings } from '../src';
+import {
+  cutSize,
+} from '../src';
+import { sampleSettings } from '../src/samples';
 import { kitchen, panelsByKey, tvUnit, withRules } from './helpers';
 
 const { edgeBands, rules } = sampleSettings;

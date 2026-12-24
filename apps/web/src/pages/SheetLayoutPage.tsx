@@ -15,6 +15,7 @@ import { useSession } from '../state/SessionContext';
 import { useSheetLayout } from '../state/SheetLayoutContext';
 import { MaterialSheets } from './sheets/MaterialSheets';
 import { ProductLegend } from './sheets/ProductLegend';
+import { StockCard } from './sheets/StockCard';
 import { UsedInPanel } from './sheets/UsedInPanel';
 import type { SheetFocus } from './sheets/usedIn';
 import './SheetLayoutPage.css';
@@ -25,7 +26,11 @@ const sheetCount = (n: number) => `${n} ${n === 1 ? 'sheet' : 'sheets'}`;
 export function SheetLayoutPage() {
   const { customers, order } = useJob();
   const { can } = useSession();
-  const layout = useSheetLayout();
+  const latest = useSheetLayout();
+  // While a change is worked out, the layout from before stays, so that the screen doesn't jump.
+  const [ready, setReady] = useState(latest);
+  if (latest.status === 'ready' && latest !== ready) setReady(latest);
+  const layout = latest.status === 'working' && ready.status === 'ready' && ready.order.id === order.id ? ready : latest;
   const customer = customers.find((c) => c.id === order.customerId);
 
   return (
@@ -36,7 +41,7 @@ export function SheetLayoutPage() {
           Job {order.number}{customer && `, ${customer.name}`}. Drawn with cut sizes.
           <span className="no-print"> Point at a piece, or tap it, to see where it is used.</span>
         </>}
-        actions={<><OpenJobHere />{layout.status === 'ready' && <PrintButton />}</>}
+        actions={<><OpenJobHere />{latest.status === 'ready' && <PrintButton />}</>}
       />
       <SettingsChangedNotice />
       <ProblemsNotice />
@@ -52,17 +57,21 @@ export function SheetLayoutPage() {
         </div>
       )}
       {layout.status === 'failed' && <Notice tone="error">The layout could not be worked out: {layout.error}</Notice>}
-      {layout.status === 'ready' && <Layout result={layout.result} order={layout.order} />}
+      {layout.status === 'ready' && <Layout result={layout.cutting} plain={layout.result} order={layout.order} />}
     </>
   );
 }
 
-function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
+/** @param plain without the offcuts from stock */
+function Layout({ result, plain, order }: { result: OptimizeResult; plain: OptimizeResult; order: Order }) {
+  const { can } = useSession();
   const { materials, laminates } = order.settingsSnapshot;
   const find = (id: string) => sheetType(id, order.settingsSnapshot)!;
   const boards = sheetUsage(result.sheets.filter((s) => materials.some((m) => m.id === s.materialId)), materials);
   const sunmica = sheetUsage(result.sheets.filter((s) => laminates.some((l) => l.id === s.materialId)), laminates);
-  const used = result.perMaterial.filter((usage) => usage.sheets > 0);
+  // Some may be cut from offcuts alone.
+  const used = result.perMaterial.filter((usage) => result.sheets.some((s) => s.materialId === usage.materialId));
+  const offcuts = result.sheets.filter((s) => s.stockOffcut).length;
   const tabs = used.map((usage) => {
     const { name, colour } = find(usage.materialId);
     // The colour is only needed to tell apart two materials with the same name.
@@ -70,7 +79,7 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
     return {
       id: usage.materialId,
       label: sameName.length > 1 && colour ? `${name}, ${colour}` : name,
-      note: sheetCount(usage.sheets),
+      note: usage.sheets > 0 ? sheetCount(usage.sheets) : 'offcuts',
     };
   });
   const [chosen, setChosen] = useState<string | null>(null);
@@ -91,6 +100,7 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
       <div className="sheet-layout__summary">
         <p>
           <strong>{sheetCount(boards.sheets)} in total</strong>, {percent(boards.wastage)} wastage.
+          {offcuts > 0 && <> {offcuts} {offcuts === 1 ? 'offcut' : 'offcuts'} from stock {offcuts === 1 ? 'is' : 'are'} used first.</>}
           {sunmica.sheets > 0 && <> And <strong>{sheetCount(sunmica.sheets)} of sunmica</strong>, {percent(sunmica.wastage)} wastage.</>}
           {shown.length < used.length && (
             <span className="print-only"> This printout shows only {tabs.find((t) => t.id === selected)!.label}.</span>
@@ -98,6 +108,7 @@ function Layout({ result, order }: { result: OptimizeResult; order: Order }) {
         </p>
         <ProductLegend order={order} />
       </div>
+      {result.unplaced.length === 0 && can('cutting') && <StockCard key={order.id} result={result} plain={plain} order={order} />}
       {used.length > 0 && (
         <Tabs
           label="Material" selected={selected} onSelect={setChosen}

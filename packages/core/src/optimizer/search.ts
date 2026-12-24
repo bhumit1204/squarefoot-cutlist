@@ -46,6 +46,45 @@ function fewestPossible(pieces: Piece[], usable: SheetRect, kerf: Mm): number {
   return Math.ceil(needed / ((usable.length + kerf) * (usable.width + kerf)));
 }
 
+const MAX_FILL_SHUFFLES = 300;
+
+/** Puts as much as possible on one leftover from stock. null if nothing fits. */
+export function fillOffcut(pieces: Piece[], usable: SheetRect, kerf: Mm): { sheet: PackedSheet; rest: Piece[] } | null {
+  const fits = (o: { length: Mm; width: Mm }) => o.length <= usable.length && o.width <= usable.width;
+  const original = new Map<Piece, Piece>();
+  for (const piece of pieces) {
+    const orientations = piece.orientations.filter(fits);
+    if (orientations.length > 0) original.set({ ...piece, orientations }, piece);
+  }
+  const small = [...original.keys()];
+  if (small.length === 0) return null;
+
+  let best: { sheet: PackedSheet; leftOver: Piece[] } | undefined;
+  let bestArea = 0;
+  const total = pieceArea(small);
+  const consider = (order: Piece[], strategy: Strategy) => {
+    const { sheets, leftOver } = pack(order, usable, kerf, strategy, 1);
+    const placed = total - pieceArea(leftOver);
+    if (placed > bestArea) {
+      best = { sheet: sheets[0]!, leftOver };
+      bestArea = placed;
+    }
+  };
+  for (const measure of ORDERS) {
+    const order = [...small].sort((a, b) => measure(b) - measure(a));
+    for (const strategy of STRATEGIES) consider(order, strategy);
+  }
+  const random = seededRandom(small.length);
+  const shuffles = attemptsFor(small.length, MAX_FILL_SHUFFLES, PIECES_TO_SHUFFLE);
+  for (let i = 0; i < shuffles; i++) {
+    const measure = ORDERS[i % ORDERS.length]!;
+    const order = small.map((piece) => ({ piece, key: measure(piece) * (0.6 + 0.8 * random()) })).sort((a, b) => b.key - a.key).map((k) => k.piece);
+    consider(order, STRATEGIES[Math.floor(random() * STRATEGIES.length)]!);
+  }
+  const placed = new Set(small.filter((p) => !best!.leftOver.includes(p)).map((p) => original.get(p)!));
+  return { sheet: best!.sheet, rest: pieces.filter((p) => !placed.has(p)) };
+}
+
 /** Tries many orders and rules. Fewest sheets wins, then the largest single leftover. */
 export function findBestPacking(pieces: Piece[], usable: SheetRect, kerf: Mm): PackedSheet[] {
   if (pieces.length === 0) return [];

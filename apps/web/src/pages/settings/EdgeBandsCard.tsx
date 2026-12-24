@@ -1,4 +1,3 @@
-import { SampleBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
@@ -23,7 +22,7 @@ export function EdgeBandsCard() {
   const editor = useListEditor(edgeBands, (next) => update({ edgeBands: next }));
 
   return (
-    <Card title="Edge band" aside={<SampleBadge />}>
+    <Card title="Edge band">
       <DataTable caption="Edge band" columns={COLUMNS}>
         {edgeBands.map((b) => (
           <tr key={b.id}>

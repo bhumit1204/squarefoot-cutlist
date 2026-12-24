@@ -7,7 +7,7 @@ export function PrintHeader() {
   const { address, gstin } = useSettings().settings.company;
   return (
     <div className="print-header">
-      <Logo />
+      <Logo kind="name" />
       <div className="print-header__details">
         <p className="print-header__address">{address}</p>
         {gstin && <p>GSTIN: {gstin}</p>}

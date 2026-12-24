@@ -1,6 +1,6 @@
 import type { LengthUnit } from '@squarefoot/core';
 import { describe, expect, it } from 'vitest';
-import { formatLength, formatWithUnit, parseLength } from '../src/units';
+import { formatLength, formatWithUnit, parseLength } from '../src';
 
 const UNITS: LengthUnit[] = ['mm', 'cm', 'inch', 'feet'];
 

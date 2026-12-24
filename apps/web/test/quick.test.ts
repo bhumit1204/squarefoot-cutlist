@@ -1,4 +1,4 @@
-import { sampleSettings } from '@squarefoot/core';
+import { sampleSettings } from '@squarefoot/core/samples';
 import { describe, expect, it } from 'vitest';
 import { sameSetup } from '../src/state/sameSetup';
 

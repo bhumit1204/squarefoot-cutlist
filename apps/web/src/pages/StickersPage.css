@@ -57,17 +57,27 @@
 
 .sticker__top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 2mm;
   white-space: nowrap;
 }
 
-.sticker .logo {
+.sticker__brand {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
   font-size: 9pt;
+  font-weight: var(--font-weight-bold);
 }
 
-.stickers__page--roll75 .logo__suffix {
+/* Black, as label printers have no other colour */
+.sticker .logo {
+  width: 5mm;
+  color: #000000;
+}
+
+.stickers__page--roll75 .sticker__suffix {
   display: none;
 }
 

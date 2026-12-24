@@ -157,8 +157,6 @@ export interface Company {
   billPrefix: string;
   /** For bills already made elsewhere this financial year: the app goes on from this number. */
   billStart: { year: string; number: number };
-  /** True until the owner goes live. Demo documents have a watermark and numbers of their own. */
-  demo: boolean;
 }
 
 export interface Settings extends BaseRecord {
@@ -374,6 +372,8 @@ export interface Order extends BaseRecord {
   panels: Panel[];
   sizeAdjustments: SizeAdjustment[];
   extraHardware: HardwareUse[];
+  /** Leftovers from stock to cut this job from first. They don't change its price. */
+  stockOffcuts?: StockOffcut[];
   /** Copied when the order is made, so later rate changes don't alter old quotes. */
   settingsSnapshot: Settings;
 }
@@ -397,19 +397,30 @@ export interface Placement extends SheetRect {
   rotated: boolean;
 }
 
+/** A leftover piece kept in stock. Like on a sheet, `length` runs along the grain. */
+export interface StockOffcut {
+  id: string;
+  materialId: string;
+  length: Mm;
+  width: Mm;
+}
+
 export interface SheetLayout {
   /** A board or a laminate. See `sheetType`. */
   materialId: string;
-  /** 1 for the first sheet of the material. */
+  /** 1 for the first sheet of the material. Offcuts from stock come after the whole sheets. */
   sheetNumber: number;
+  /** Set if this is a leftover from stock and not a whole sheet. */
+  stockOffcut?: StockOffcut;
   placements: Placement[];
   /** Leftovers big enough to keep, largest first. */
   offcuts: SheetRect[];
 }
 
 export interface SheetUsage {
+  /** Whole sheets. */
   sheets: number;
-  /** Share of the full sheets that ends up in panels. */
+  /** Share of the sheets, and of the offcuts from stock, that ends up in panels. */
   utilisation: BasisPoints;
   /** Everything else, usable offcuts included. */
   wastage: BasisPoints;

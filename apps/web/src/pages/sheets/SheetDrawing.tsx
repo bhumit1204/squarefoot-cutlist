@@ -79,7 +79,8 @@ export function SheetDrawing({ sheet, material, order, focus, onFocus }: Props) 
   const sizeText = ({ length, width }: SheetRect) => units.sizes(length, width);
   const hatch = useId();
   const [hovered, setHovered] = useState<number | null>(null);
-  const { sheetLength, sheetWidth } = material;
+  const sheetLength = sheet.stockOffcut?.length ?? material.sheetLength;
+  const sheetWidth = sheet.stockOffcut?.width ?? material.sheetWidth;
 
   const pieces: Piece[] = [
     ...sheet.offcuts.map((rect) => ({ rect, name: 'Offcut' })),
@@ -111,7 +112,7 @@ export function SheetDrawing({ sheet, material, order, focus, onFocus }: Props) 
     <div className="sheet-drawing" {...mouse(() => show(null), () => setHovered(null))}>
       <svg
         className="sheet-drawing__sheet" viewBox={`0 0 ${sheetLength} ${sheetWidth}`} role="group"
-        aria-label={`Sheet ${sheet.sheetNumber}`}
+        aria-label={sheet.stockOffcut ? 'Offcut from stock' : `Sheet ${sheet.sheetNumber}`}
       >
         <pattern id={hatch} width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect className="sheet-drawing__hatch-back" width="28" height="28" />

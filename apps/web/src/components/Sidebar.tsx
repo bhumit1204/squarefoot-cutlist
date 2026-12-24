@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { BUSINESS_PAGES, JOB_PAGES, pageLink, useCanOpen, useTitleOf, type PageId } from '../routes';
 import { useSession } from '../state/SessionContext';
-import { useSettings } from '../state/SettingsContext';
 import { AccountDialog } from './AccountDialog';
 import { LineIcon, type LineIconName } from './LineIcon';
 import { Logo } from './Logo';
 import './Sidebar.css';
 
-const ICONS: Partial<Record<PageId, LineIconName>> = { billing: 'bill', company: 'building', settings: 'gear' };
+const ICONS: Partial<Record<PageId, LineIconName>> = { billing: 'bill', stock: 'box', reports: 'chart', company: 'building', settings: 'gear' };
 
 /** Navigation. A sidebar on desktop, a top bar on smaller screens. */
 export function Sidebar({ current }: { current: PageId }) {
   const { user } = useSession();
   const canOpen = useCanOpen();
   const titleOf = useTitleOf();
-  const { company } = useSettings().settings;
   const [showAccount, setShowAccount] = useState(false);
 
   const link = (id: PageId, title: string, icon?: ReactNode) => (
@@ -30,7 +28,8 @@ export function Sidebar({ current }: { current: PageId }) {
   return (
     <header className="sidebar no-print">
       <div className="sidebar__brand">
-        <Logo />
+        <Logo kind="name" />
+        <Logo kind="mark" />
       </div>
       <nav className="sidebar__nav" aria-label="Main">
         <ul className="sidebar__list">
@@ -42,7 +41,6 @@ export function Sidebar({ current }: { current: PageId }) {
           ))}
         </ul>
       </nav>
-      {company.demo && <p className="sidebar__note">Demo with sample data and rates</p>}
       <button type="button" className="sidebar__link sidebar__user" title="Password and log out" onClick={() => setShowAccount(true)}>
         <LineIcon name="person" />
         <span className="sidebar__user-name">{user.name}</span>

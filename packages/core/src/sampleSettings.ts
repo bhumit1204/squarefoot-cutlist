@@ -1,7 +1,5 @@
+import { START_IDS, startSettings } from './startSettings';
 import type { Settings } from './types';
-
-/** Show this next to every demo value. */
-export const SAMPLE_NOTE = 'Sample — replace with your values';
 
 const SAMPLE_DATE = '2026-01-01T00:00:00.000Z';
 
@@ -12,28 +10,13 @@ const record = (n: number) => ({
   updatedAt: SAMPLE_DATE,
 });
 
-export const SAMPLE_IDS = {
-  ply18: record(1).id,
-  mdf18: record(2).id,
-  backPly6: record(3).id,
-  laminatePly18: record(4).id,
-  band08: record(11).id,
-  band2: record(12).id,
-  hinge: record(21).id,
-  handle: record(22).id,
-  channel: record(23).id,
-  rod: record(24).id,
-  sliding: record(25).id,
-  whiteLaminate: record(31).id,
-  oakLaminate: record(32).id,
-} as const;
+export const SAMPLE_IDS = START_IDS;
 
 const SHEET = { sheetLength: 2440, sheetWidth: 1220 };
 
-/** Every rate, rule and tax value here is a sample — replace with your values. */
+/** Made-up rates and a made-up company, for the tests. The app itself never uses them. */
 export const sampleSettings: Settings = {
-  ...record(100),
-  units: 'mm',
+  ...startSettings,
   materials: [
     { ...record(1), name: '18mm BWP ply', colour: 'White', thickness: 18, ...SHEET, hasGrain: true, pricePerSheet: 3_200_00 },
     { ...record(2), name: '18mm MDF', colour: 'Plain', thickness: 18, ...SHEET, hasGrain: false, pricePerSheet: 1_900_00 },
@@ -55,59 +38,13 @@ export const sampleSettings: Settings = {
     { ...record(24), name: 'Hanging rod', kind: 'rod', pricedPer: 'metre', price: 250_00 },
     { ...record(25), name: 'Sliding door fitting (per door)', kind: 'sliding', pricedPer: 'piece', price: 1_800_00 },
   ],
-  rules: {
-    kerf: 4,
-    edgeTrim: 10,
-    doorGap: 3,
-    backMethod: 'groove',
-    grooveDepth: 8,
-    grooveSetback: 18,
-    backClearance: 2,
-    shelfClearance: 1,
-    shelfSetback: 20,
-    plinthHeight: 75,
-    railWidth: 100,
-    deductEdgeBand: true,
-    shelvesCanTurn: true,
-    minOffcutLength: 300,
-    minOffcutWidth: 300,
-    hingeSteps: [
-      { upTo: 900, count: 2 },
-      { upTo: 1600, count: 3 },
-      { upTo: 2100, count: 4 },
-    ],
-    hingesAboveLastStep: 5,
-    allowForLaminate: true,
-    laminateAllowance: 5,
-    drawerSideGap: 13,
-    drawerHeightGap: 40,
-    drawerRearGap: 10,
-    drawerDepthStep: 50,
-    drawerGrooveDepth: 6,
-    slidingOverlap: 30,
-    slidingHeightGap: 40,
-    slidingDepth: 80,
-  },
   labour: { mode: 'perSqft', rate: 150_00 },
   margin: 2000,
-  gst: 1800,
-  sizePresets: {
-    wardrobe: { widths: [900, 1200, 1500, 1800], heights: [2100, 2400], depths: [600] },
-    kitchenBase: { widths: [450, 600, 800, 900], heights: [720], depths: [580] },
-    tvUnit: { widths: [1200, 1500, 1800, 2100], heights: [450, 600], depths: [400] },
-    custom: { widths: [600, 900, 1200, 1800], heights: [720, 1200, 2100], depths: [400, 580] },
-  },
   company: {
-    name: 'SquareFoot Innovations',
-    // Marked as demo values because they are printed on every document.
-    address: 'Demo address, Pune, Maharashtra',
-    gstin: 'Demo (not registered)',
-    stateCode: '27', // Maharashtra
-    phone: '', email: '', bankName: '', accountName: '', accountNumber: '', ifsc: '', upiId: '',
-    terms: '', hsn: '',
-    quotationPrefix: 'QTN',
-    billPrefix: 'SFI',
-    billStart: { year: '', number: 1 },
-    demo: true,
+    ...startSettings.company,
+    address: '1 Sample Road, Pune, Maharashtra',
+    // The example in the GST portal's own documents
+    gstin: '27AAPFU0939F1ZV',
+    hsn: '9403',
   },
 };

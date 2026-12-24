@@ -1,4 +1,4 @@
-import { fillOrder, fillSettings, type Customer, type DocumentKind, type Order, type PricingMode, type Product, type Settings } from '@squarefoot/core';
+import type { DocumentKind, Order, PricingMode, Product } from '@squarefoot/core';
 
 /** What this browser remembers for itself. Everything else is on the server. */
 export interface ScreenData {
@@ -11,10 +11,6 @@ export interface ScreenData {
 }
 
 const SCREEN_KEY = 'squarefoot.screen.v1';
-/** From before there was a server. Only read, to bring it along at the first start. */
-const OLD_SETTINGS_KEY = 'squarefoot.settings.v1';
-const OLD_JOB_KEY = 'squarefoot.job.v1';
-
 /** null if nothing is saved, or what is saved can't be read. */
 function read<T>(key: string): Partial<T> | null {
   try {
@@ -39,18 +35,3 @@ export function saveScreen(screen: ScreenData): void {
 /** Without any, a job isn't worth keeping. */
 export const hasContent = (order: Order) =>
   order.products.length > 0 || order.panels.length > 0 || order.extraHardware.length > 0;
-
-const isOrder = (order: Order | undefined): order is Order =>
-  Array.isArray(order?.products) && Array.isArray(order.panels) && Array.isArray(order.extraHardware);
-
-/** The settings, customers and jobs an earlier version kept in this browser, or null. */
-export function loadOldData() {
-  const settings = read<Settings>(OLD_SETTINGS_KEY);
-  const job = read<{ customers: Customer[]; order: Order; recent: Order[] }>(OLD_JOB_KEY);
-  if (!settings && !job) return null;
-  return {
-    settings: fillSettings(settings),
-    customers: job?.customers ?? [],
-    jobs: [job?.order, ...(job?.recent ?? [])].filter(isOrder).filter(hasContent).map(fillOrder),
-  };
-}

@@ -1,4 +1,4 @@
-import { sampleSettings, type Settings } from '@squarefoot/core';
+import type { Settings } from '@squarefoot/core';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { saveQueue } from './saveQueue';
@@ -6,8 +6,6 @@ import { saveQueue } from './saveQueue';
 interface SettingsStore {
   settings: Settings;
   update: (changes: Partial<Settings>) => void;
-  /** Everything but the company details. */
-  reset: () => void;
   /** Takes over what was changed on another computer. */
   receive: (settings: Settings, version: number) => void;
 }
@@ -33,7 +31,6 @@ export function SettingsProvider({ start, children }: { start: { settings: Setti
     () => ({
       settings,
       update: (changes) => setSettings((s) => ({ ...s, ...changes, updatedAt: new Date().toISOString() })),
-      reset: () => setSettings((s) => ({ ...sampleSettings, company: s.company })),
       receive: (next, nextVersion) => {
         if (nextVersion === version.current) return;
         version.current = nextVersion;

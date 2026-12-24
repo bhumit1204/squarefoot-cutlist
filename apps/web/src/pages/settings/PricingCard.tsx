@@ -1,5 +1,4 @@
 import type { Settings } from '@squarefoot/core';
-import { SampleBadge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { NumberField } from '../../components/NumberField';
 import { SelectField } from '../../components/SelectField';
@@ -16,7 +15,7 @@ export function PricingCard() {
   const { labour, margin, gst } = settings;
 
   return (
-    <Card title="Labour, margin and GST" aside={<SampleBadge />}>
+    <Card title="Labour, margin and GST">
       <div className="form-grid">
         <SelectField label="Labour charged" options={LABOUR_MODES} value={labour.mode} onChange={(mode) => update({ labour: { ...labour, mode } })} />
         <NumberField

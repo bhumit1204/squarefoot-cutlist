@@ -141,7 +141,10 @@ function OneSticker({ code, name, size, lines: [first, ...rest] }: Sticker) {
   return (
     <div className="sticker">
       <div className="sticker__top">
-        <Logo />
+        <span className="sticker__brand">
+          <Logo kind="mark" />
+          <span>SquareFoot <span className="sticker__suffix">Innovations</span></span>
+        </span>
         <span>{size}</span>
       </div>
       <p className="sticker__name">{name}</p>

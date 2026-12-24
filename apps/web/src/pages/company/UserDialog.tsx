@@ -38,6 +38,14 @@ export function UserDialog({ user, onSaved, onClose }: { user: User | null; onSa
     onSaved();
     onClose();
   });
+  const remove = () => {
+    if (!window.confirm(`Delete ${user!.name}? They can’t log in any more, and this can’t be undone. Their name stays on the jobs and bills they made.`)) return;
+    void run(async () => {
+      await api('DELETE', `/users/${user!.id}`);
+      onSaved();
+      onClose();
+    });
+  };
   const save = () => (user
     ? change({ name, role, ...(isStaff && { rights }), ...(password && { password }) })
     : run(async () => {
@@ -52,6 +60,7 @@ export function UserDialog({ user, onSaved, onClose }: { user: User | null; onSa
       description={user ? `Logs in with ${user.username}` : isStaff ? 'They get a user ID to log in with, which you see next.' : undefined}
       actions={
         <>
+          {user && !isMe && <Button variant="danger" disabled={busy} onClick={remove}>Delete</Button>}
           {user && !isMe && (
             <Button disabled={busy} onClick={() => void change({ active: !user.active })}>{user.active ? 'Switch off login' : 'Switch on login'}</Button>
           )}

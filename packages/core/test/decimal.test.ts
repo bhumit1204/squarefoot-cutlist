@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GST_STATES, formatDecimal, parseDecimal, sampleSettings } from '../src';
+import {
+  GST_STATES, formatDecimal, parseDecimal,
+} from '../src';
+import { sampleSettings } from '../src/samples';
 
 describe('decimals', () => {
   it.each([

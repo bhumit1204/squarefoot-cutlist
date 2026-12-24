@@ -57,12 +57,15 @@
   color: var(--color-text-on-accent);
 }
 
-.sidebar .logo__name {
-  color: var(--color-sidebar-brand);
+.sidebar .logo {
+  width: 160px;
+  color: var(--color-text-on-accent);
 }
 
-.sidebar .logo__suffix {
-  color: var(--color-text-on-accent);
+/* On the top bar, where the name would be too small to read */
+.sidebar .logo--mark {
+  display: none;
+  width: 36px;
 }
 
 /* The usual ring wouldn't show on the dark background */
@@ -101,6 +104,14 @@
 
   .sidebar__brand {
     padding: 0 0 var(--space-2);
+  }
+
+  .sidebar .logo--name {
+    display: none;
+  }
+
+  .sidebar .logo--mark {
+    display: block;
   }
 
   .sidebar__nav {

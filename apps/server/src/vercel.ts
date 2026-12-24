@@ -2,6 +2,7 @@ import { getRequestListener } from '@hono/node-server';
 import type { Hono } from 'hono';
 import { createApp } from './app';
 import { connectPostgres, migrate } from './db';
+import { openFiles } from './files';
 
 /** The server on Vercel. It has no computer of its own, so everything is in Supabase. */
 async function start() {
@@ -15,6 +16,7 @@ async function start() {
     // Vercel sets this itself, so a visitor can't make one up.
     addressOf: (c) => c.req.header('x-real-ip') ?? '',
     secure: true,
+    files: openFiles(process.env),
   });
 }
 

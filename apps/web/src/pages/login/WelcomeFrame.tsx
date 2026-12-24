@@ -6,7 +6,7 @@ import './WelcomeFrame.css';
 export function WelcomeFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="welcome">
-      <Logo />
+      <Logo kind="full" />
       <div className="welcome__card stack">
         <h1 className="welcome__title">{title}</h1>
         {children}

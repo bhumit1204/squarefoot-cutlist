@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, blanksOf, buildPanels, calculateCost, editPanel, joinPieces, optimize, orderProblems, orderToCut,
-  piecesPerUnit, productModel, putProduct, quotationAmounts, removeProduct, sampleOrder, sampleSettings, saveProduct,
-  separatePieces, setJobMaterials, type Order, type Panel, type Product,
+  blanksOf, buildPanels, calculateCost, editPanel, joinPieces, optimize, orderProblems, orderToCut, piecesPerUnit, productModel, putProduct, quotationAmounts, removeProduct, saveProduct, separatePieces, setJobMaterials, type Order, type Panel, type Product,
 } from '../src';
+import { SAMPLE_IDS, sampleOrder, sampleSettings } from '../src/samples';
 import { panelsByKey, recordFactory, wardrobe, withRules, box } from './helpers';
 
 const { oakLaminate: oak, whiteLaminate: white } = SAMPLE_IDS;

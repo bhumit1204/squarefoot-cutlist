@@ -1,4 +1,4 @@
-import type { LengthUnit, Mm } from '@squarefoot/core';
+import type { LengthUnit, Mm } from './types';
 
 /** Sizes are stored in whole mm. These turn them into the chosen unit and back without a loss. */
 

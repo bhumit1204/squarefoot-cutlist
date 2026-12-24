@@ -23,12 +23,12 @@ export const formatNumber = (prefix: string, year: string, number: number): stri
 export const nextNumber = (last: number, year: string, start: Company['billStart']): number =>
   Math.max(last + 1, start.year === year ? start.number : 1);
 
-/** What is still needed before real tax invoices can be made. */
-export function goLiveProblems(company: Company): string[] {
+/** What a tax invoice needs and the company details don't have yet. */
+export function companyProblems(company: Company): string[] {
   const gstin = gstinProblem(company.gstin, company.stateCode);
   return [
-    gstin && `GSTIN: ${gstin}`,
-    (!company.address || /^demo/i.test(company.address)) && 'Enter the company’s address',
+    !company.gstin ? 'Enter the company’s GSTIN' : gstin && `GSTIN: ${gstin}`,
+    !company.address.trim() && 'Enter the company’s address',
     // 4, 6 or 8 digits, depending on turnover
     !/^(\d{4}|\d{6}|\d{8})$/.test(company.hsn) && 'Enter the HSN code, with 4, 6 or 8 digits',
     // A bill number can have 16 characters at most: 5 + '/26-27/0001'

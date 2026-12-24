@@ -1,6 +1,6 @@
 import type { LengthUnit, Mm } from '@squarefoot/core';
 import { createContext, useContext, useMemo } from 'react';
-import { formatLength, formatWithUnit, UNIT_LABEL } from '../units';
+import { formatLength, formatWithUnit, UNIT_LABEL } from '@squarefoot/core';
 import { useSettings } from './SettingsContext';
 
 export interface Units {

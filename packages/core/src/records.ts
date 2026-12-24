@@ -1,4 +1,4 @@
-import type { BaseRecord, Customer, Order, Paise, PricingMode, Product, QuotationAmounts, Settings } from './types';
+import type { BaseRecord, Company, Customer, Order, Paise, PricingMode, Product, QuotationAmounts, Settings, StockOffcut } from './types';
 
 /** What the server keeps for the whole business, next to jobs and settings. */
 
@@ -7,9 +7,10 @@ export type Role = 'owner' | 'staff';
 
 /**
  * What the owner can let staff do: make and change jobs and customers, see and change cut lists
- * and sheets, make quotations, make bills, cancel bills, and print stickers of products and jobs.
+ * and sheets, make quotations, make bills, cancel bills,
+ * record payments, look after the stock, and print stickers of products and jobs.
  */
-export const RIGHTS = ['jobs', 'cutting', 'quotations', 'bills', 'cancelBills', 'products'] as const;
+export const RIGHTS = ['jobs', 'cutting', 'quotations', 'bills', 'cancelBills', 'payments', 'stock', 'products'] as const;
 export type Right = (typeof RIGHTS)[number];
 
 /** Whether someone has at least one of these rights. The owner has them all. */
@@ -45,7 +46,7 @@ export interface DocumentSummary {
   number: string;
   /** 1 for the first. A changed quotation keeps its number and gets the next revision. Bills are always 1. */
   revision: number;
-  /** Made before going live, so not a real invoice. */
+  /** Made while the app was still a demo, so not a real invoice. New ones never are. */
   demo: boolean;
   /** In India, as '2026-12-23'. */
   date: string;
@@ -58,6 +59,43 @@ export interface DocumentSummary {
   createdAt: string;
   /** Only bills can be cancelled. They stay in the list, so that no number is missing. */
   cancelled?: { at: string; by: string; reason: string };
+  /** Received for the job so far. Only on valid bills. */
+  paid?: Paise;
+}
+
+export const PAYMENT_METHODS = ['cash', 'upi', 'bank', 'cheque'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** What is typed in for a payment. */
+export interface PaymentInput {
+  /** Made in the browser, so that sending it twice makes one payment. */
+  id: string;
+  jobId: string;
+  /** 'returned' is money given back to the customer. */
+  kind: 'received' | 'returned';
+  amount: Paise;
+  method: PaymentMethod;
+  /** When the money changed hands, as '2026-12-23'. */
+  date: string;
+  /** Such as a cheque or UPI number. */
+  note: string;
+}
+
+/** Belongs to a job, so an advance counts for its bill as soon as there is one. Never changed, only cancelled. */
+export interface Payment extends PaymentInput {
+  number: string;
+  jobNumber: string;
+  /** The job's bill at that time. null for an advance. */
+  billNumber: string | null;
+  customerName: string;
+  customerPhone: string;
+  createdBy: string;
+  createdAt: string;
+  cancelled?: { at: string; by: string; reason: string };
+}
+/** With what its receipt shows of the company, as it was then. */
+export interface SavedPayment extends Payment {
+  company: Company;
 }
 
 /** The parts of a job that a document shows. */
@@ -71,6 +109,8 @@ export interface SavedDocument extends DocumentSummary {
   order: DocumentOrder;
   customer: DocumentCustomer;
   amounts: QuotationAmounts;
+  /** Received before the bill was made. Shown on it. */
+  advance?: Paise;
   /** What the job cost to make. Only sent to the owner. */
   cost?: Paise;
 }
@@ -98,4 +138,56 @@ export interface SessionInfo {
   needsSetup: boolean;
   /** Only the computer that runs the server may make the first owner. */
   canSetUp: boolean;
+}
+
+/** How many whole sheets there are of a board or sunmica. Can be below 0 if not all bought sheets were entered. */
+export interface SheetStock {
+  materialId: string;
+  name: string;
+  sheets: number;
+}
+/** A leftover in stock, with where it came from. */
+export interface OffcutInStock extends StockOffcut {
+  materialName: string;
+  /** null if it was added by hand. */
+  fromJob: string | null;
+  createdAt: string;
+}
+export interface Stock {
+  sheets: SheetStock[];
+  offcuts: OffcutInStock[];
+}
+
+/** Why the number of sheets changed. 'notCut' takes back a 'cut'. */
+export type StockMoveKind = 'bought' | 'counted' | 'cut' | 'notCut';
+export interface StockMove {
+  id: string;
+  kind: StockMoveKind;
+  name: string;
+  /** The change: below 0 for sheets that left. */
+  sheets: number;
+  jobNumber: string | null;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+}
+export interface StockMoveInput {
+  /** Made in the browser, so that sending it twice counts once. */
+  id: string;
+  materialId: string;
+  kind: 'bought' | 'counted';
+  /** How many were bought, or how many there are now. */
+  sheets: number;
+  note: string;
+}
+
+/** What was taken from stock when a job was marked as cut. */
+export interface JobCut {
+  at: string;
+  by: string;
+  /** Of the job, so that later changes can be noticed. */
+  version: number;
+  sheets: { materialId: string; name: string; sheets: number }[];
+  offcutsUsed: number;
+  offcutsKept: number;
 }

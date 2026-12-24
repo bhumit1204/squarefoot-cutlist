@@ -97,6 +97,10 @@ table {
   gap: var(--space-3);
 }
 
+.row--end {
+  justify-content: flex-end;
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

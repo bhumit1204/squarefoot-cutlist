@@ -1,4 +1,3 @@
-import { SampleBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Checkbox } from '../../components/Checkbox';
@@ -32,7 +31,6 @@ export function MaterialsCard() {
     <Card
       title="Sheet materials"
       description="Grain, if any, runs along the sheet length."
-      aside={<SampleBadge />}
     >
       <DataTable caption="Sheet materials" columns={columns(unit)}>
         {materials.map((m) => (

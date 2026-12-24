@@ -1,0 +1,29 @@
+.stock-card__needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-card__offcuts {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.stock-card__offcuts legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.stock-card__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-2);
+}
+
+.stock-card__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

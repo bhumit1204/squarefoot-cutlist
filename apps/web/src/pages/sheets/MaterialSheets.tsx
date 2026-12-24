@@ -29,7 +29,7 @@ export function MaterialSheets({ usage, sheets, order, focus, onFocus }: Props) 
   const { label: unit, size, sizesWithUnit } = useUnits();
   const material = sheetType(usage.materialId, order.settingsSnapshot)!;
   const isLaminate = order.settingsSnapshot.laminates.some((l) => l.id === material.id);
-  const offcuts = sheets.flatMap((s) => s.offcuts.map((rect) => ({ ...rect, sheet: s.sheetNumber })));
+  const offcuts = sheets.flatMap((s) => s.offcuts.map((rect) => ({ ...rect, sheet: s.stockOffcut ? 'Offcut' : s.sheetNumber })));
   if (sheets.length === 0) return null;
 
   return (
@@ -41,14 +41,21 @@ export function MaterialSheets({ usage, sheets, order, focus, onFocus }: Props) 
       }
     >
       <div className="card-grid material-sheets__stats">
-        <StatCard label="Sheets" icon="sheets" tone="blue" value={String(usage.sheets)} />
+        <StatCard
+          label="Sheets" icon="sheets" tone="blue" value={String(usage.sheets)}
+          {...(sheets.length > usage.sheets && { note: `And ${sheets.length - usage.sheets} from stock offcuts` })}
+        />
         <StatCard label={isLaminate ? 'Used' : 'Used for panels'} icon="used" tone="green" value={percent(usage.utilisation)} />
         <StatCard label="Wastage" icon="wastage" tone="amber" value={percent(usage.wastage)} note={`${percent(usage.usableOffcuts)} is usable offcuts`} />
       </div>
       <ol className="material-sheets__list">
         {sheets.map((sheet) => (
           <li key={sheet.sheetNumber} className="material-sheets__sheet">
-            <h3>Sheet {sheet.sheetNumber} of {sheets.length}</h3>
+            <h3>
+              {sheet.stockOffcut
+                ? `Offcut from stock, ${sizesWithUnit(sheet.stockOffcut.length, sheet.stockOffcut.width)}`
+                : `Sheet ${sheet.sheetNumber} of ${usage.sheets}`}
+            </h3>
             <SheetDrawing sheet={sheet} material={material} order={order} focus={focus} onFocus={onFocus} />
           </li>
         ))}

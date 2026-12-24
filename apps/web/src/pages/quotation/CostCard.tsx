@@ -1,5 +1,4 @@
 import { formatDecimal, type CostBreakdown, type Order, type PricingMode } from '@squarefoot/core';
-import { SampleBadge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Notice } from '../../components/Notice';
@@ -50,7 +49,7 @@ export function CostCard({ cost, order, pricing }: { cost: CostBreakdown; order:
           Priced at ₹0: {free.map((line) => line.name).join(', ')}. Check the prices in Setup, then update this job.
         </Notice>
       )}
-      <Card title="Cost breakdown" description="Whole sheets are charged. This part is not printed." aside={<SampleBadge />}>
+      <Card title="Cost breakdown" description="Whole sheets are charged. This part is not printed.">
         <DataTable caption="Cost breakdown" columns={COLUMNS} lined>
           {groups.map((group) => [
             <tr key={group.title}>

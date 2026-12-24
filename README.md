@@ -16,7 +16,9 @@ pnpm typecheck
 
 Both use the same data. Without a `.env` file, that is a small database of its own in the `data` folder, for trying things out. The first time, the app asks you to make the owner's login. That only works on the computer that runs it, never over the internet.
 
-**Used the demo before?** Its jobs are in your browser, under port 5173. Do the first start with `pnpm dev` in that same browser, and leave the box ticked that brings them along. After that, use `pnpm start`.
+**A new business starts empty.** There are no customers, jobs or made-up prices. The Job screen lists what the owner has to enter first: prices, labour and margin in Setup, and the GSTIN, address and HSN code under My company. A job can't be quoted while something it uses has no price, and no bill can be made while the company details are incomplete.
+
+**Starting again with an empty database:** download a backup first. Then make a new Supabase project and put its address in `.env` and in Vercel. Without Supabase, stop the app and rename the `data` folder.
 
 **Other computers** need to be on the same network, and Windows may ask to allow Node.js through the firewall. Allow private networks only. On the office network the pages and passwords aren't encrypted, so use passwords you use nowhere else. Over the internet, use Vercel, which encrypts everything.
 
@@ -51,6 +53,17 @@ The tables are in a schema named `squarefoot`, which Supabase's own web API does
 
 Supabase's free plan pauses a project after a week without use and has no backups. Use a paid plan for real bills.
 
+## PDFs of bills in Cloudflare R2
+
+This is optional. Every bill is complete in the database. With R2, a PDF of each bill is also stored in a private bucket when the bill is made, and another one if it is cancelled.
+
+1. On dash.cloudflare.com, open **R2 Object Storage** and make a bucket, such as `squarefoot-bills`. Leave public access off.
+2. Choose **Manage API tokens** and make a token with **Object Read & Write**, for that bucket only.
+3. Put the four values in `.env`, and in Vercel under **Environment Variables**: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. Restart the app, or deploy again.
+4. **My company → PDFs of bills** shows how many are stored. **Store the rest** does those from before, and any that failed.
+
+The files are named by financial year and number: `bills/26-27/SFI-26-27-0001.pdf`. If R2 can't be reached, the bill is still made and its PDF waits.
+
 ## Vercel
 
 Do the Supabase steps first and make the owner's login from your computer, as nobody can do that over the internet.
@@ -76,7 +89,7 @@ Do the Supabase steps first and make the owner's login from your computer, as no
   - [x] Printing
 - [x] f. Demo polish: step bar, summary bar, product sketches, simpler cut list, colours
 - [x] g. Quick quote: job materials, product cards, size buttons, remembered choices
-- [x] h. Client changes: units, custom units by dragging, 3D, sunmica, materials per part, drawings on the bill
+- [x] h. Client changes: units, custom units by dragging, 3D, sunmica, materials per part, drawings on the quotation
 - [x] i. Server with logins, My company, products list, stickers, saved bills and quotations
 - [x] j. Postgres for Supabase, and hosting on Vercel
 - [x] k. User IDs and rights for staff
@@ -90,7 +103,7 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 
 For the owner, so staff don't see it. It has the materials, prices, rules and the common sizes offered on the Job screen. In the code it is `settings`.
 
-Changes are saved as you type, for everyone. **Reset to samples** brings back the samples, but leaves the company details. An entry that isn't valid shows an error, and the last good value stays in use.
+Changes are saved as you type, for everyone. The starting list has common sheets and fittings without prices. Delete what isn't used. An entry that isn't valid shows an error, and the last good value stays in use.
 
 **Measurement unit:** mm, cm, inches or feet and inches. It changes how sizes are typed and shown everywhere, also in jobs already made. Inches can be typed as `47.25` or `47 1/4`, feet as `4' 6"`. Thicknesses of boards, sunmica and edge band stay in mm.
 
@@ -154,7 +167,6 @@ The Enter key goes to the next field, and number fields select their value, read
 - The choice of quotation or bill, and of cost or sq.ft. pricing, is remembered by the browser.
 - **Save and print** or **Save quotation** keeps the document under Billing, and only then does it get a number.
 - There is no price while a panel doesn't fit on a sheet, as its board would be missing from the cost. Items priced at ₹0 give a warning.
-- The bill's number is the job number and its date is today's. It has no HSN codes, terms or bank details yet.
 - `format.ts` has the rupee format and the total in words, with tests in `apps/web/test`.
 
 ## Printing
@@ -163,12 +175,35 @@ The Enter key goes to the next field, and number fields select their value, read
 
 ## Billing screen
 
-Every saved bill and quotation, to find by number, customer, phone or job, and to open and print again.
+Every saved bill, quotation and payment, to find by number, customer, phone or job, and to open and print again.
 
 - **A bill never changes** once it is saved, also when the job, customer, prices or company details do. A wrong bill is cancelled with a reason and stays in the list, so no number is missing. Then the job can get a new bill.
 - **A quotation** can be saved again after changes. It keeps its number and becomes revision 2, 3 and so on. Earlier revisions can still be opened.
 - The server works out every amount again when it saves, and gives the number: `SFI/26-27/0001`, starting again each April by the date in India.
-- **Demo and real bills:** at first all are marked DEMO, with numbers like `DEMO-SFI/26-27/0001`. Under My company, the owner switches to real bills once the GSTIN, address and HSN code are filled in. Those are tax invoices with a series of their own.
+- Bills from the time when the app was a demo keep their DEMO mark, and are hidden unless you ask for them. They don't count anywhere.
+
+**Payments** belong to a job, so an advance can be taken before there is a bill. It is taken off when the bill is made, and printed on it.
+
+- **Record payment** is on every bill, under Dues and under Payments. **Record advance** is on a saved quotation. It asks for the amount, date, way (cash, UPI, bank transfer or cheque) and a note.
+- **Dues** lists who still has to pay, how much and since when, the oldest first. Below it are advances for jobs without a bill, and what was paid too much.
+- Each payment has a receipt to print, numbered `REC/26-27/0001`. Money given back is numbered `RET/26-27/0001`.
+- Nobody can record more than what is still to be paid on a bill, or give back more than was received.
+- A payment never changes. Only the owner can cancel one, with a reason, and it stays in the list.
+- Cancelling a bill keeps the payments with the job, for its next bill.
+
+**Download PDF** gives any bill or quotation as a PDF with the same figures. Quotations show a drawing of each product and bills don't, on screen and in the PDF. Its font has English and Hindi. Other Indian scripts show as empty boxes there, while **Print or save PDF** shows them all.
+
+## Stock screen
+
+- **Sheets:** how many boards and sunmica sheets there are. Enter what you buy, and correct the number after counting.
+- **Offcuts:** leftovers that are big enough to keep, by the size in Setup. Add those you already have by hand.
+- **Mark as cut** on the Sheet layout screen takes the sheets of a job out of stock and adds its usable offcuts. **Not cut after all** puts everything back, as long as none of those offcuts has been used for another job.
+- The Sheet layout screen shows what is short, and offers the offcuts that fit the job. The chosen ones are filled first. The price for the customer doesn't change, as it always counts whole sheets.
+- If more is cut than there was, the number goes below 0 and asks to be counted.
+
+## Reports screen
+
+Only for the owner: sales, GST, money received, dues, profit and sheets used, for a month, a financial year or any dates. **Download GST list** gives a CSV file for the accountant, with one line for each bill. Profit is the price before GST less what the job cost by the rates in Setup when the job was made. It doesn't know about rent, salaries or other costs.
 
 ## My company screen
 
@@ -178,13 +213,15 @@ Every saved bill and quotation, to find by number, customer, phone or job, and t
   | Right | Opens |
   |---|---|
   | Jobs | The Job screen: make and change jobs and customers |
-  | Cut list and sheets | See, change and print them, without prices or the customer's phone and address |
+  | Cut list and sheets | See, change and print them, and mark jobs as cut, without prices or the customer's phone and address |
   | Quotations | Make, open and print quotations |
   | Bills | Make, open and print bills |
   | Cancel bills | Open bills and cancel them |
+  | Payments | Open bills, record payments and see who still has to pay |
+  | Stock | Enter sheets bought, correct the count and look after offcuts |
   | Products and stickers | See the products list, and print stickers of products and jobs |
 
-  Everyone sees all jobs, for the parts they have. Costs, margin, Setup, company details, users, backups and changes to the products list are always only for the owner. The server checks every right itself and doesn't send staff the rates at all. A right that is taken away stops working at once. Someone who leaves is switched off, not deleted.
+  Everyone sees all jobs, for the parts they have. Costs, margin, Setup, company details, users, backups and changes to the products list are always only for the owner. The server checks every right itself and doesn't send staff the rates at all. A right that is taken away stops working at once. Someone who leaves can be switched off, or deleted for good. Their name stays on the jobs and bills they made.
 - **Products:** standard products with a code, size and price. Add them here, or from a job with **More options → Save to the products list**. Staff with the right for jobs can add them to a job.
 
 Everyone changes their own password by clicking their name in the menu.
@@ -201,7 +238,7 @@ Plain CSS, all under `apps/web/src`.
 - `styles/base.css` has the reset, typography and layout helpers, and `styles/print.css` the shared print rules.
 - Each component has its own `.css` file beside it, with BEM-style class names.
 - The Style guide page shows the shared components together. It appears with `pnpm dev` only, not in the client build.
-- The logo is text for now. `components/Logo.tsx` explains how to swap in an image.
+- The logo is traced from the client's image into `packages/core/src/logo.ts`, so it is sharp at any size on screen and in PDFs. The login, quotations, bills and receipts show it with the tagline, and the menu without. `apps/web/public` has the icons for the browser tab and the home screen.
 - The sidebar becomes a top bar at 960px and below. CSS variables don't work in media queries, so that width is written in both `Sidebar.css` and `AppLayout.css`.
 
 ## Sheet optimizer
@@ -244,19 +281,15 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - A panel added by hand for a product is part of that product's price in cost pricing.
 - Staff who had a login before there were rights keep that login name and can do everything staff could, until the owner changes their ticks.
 - A bill shows who made it, and who cancelled it and why.
-- One job has one valid bill at a time. Part bills and payments come later.
+- One job has one valid bill at a time.
 - One HSN code is used for everything on a bill.
 
-## Sample values to replace
+## Starting values
 
-Change these on the Setup screen. The starting values are in `packages/core/src/sampleSettings.ts`.
+They are in `packages/core/src/startSettings.ts`. Prices, labour and margin start at 0, for the owner to enter. The cutting rules, hinge rule, sheet size and GST start with common values. **Check them on the Setup screen before the first real job.** The made-up prices in `sampleSettings.ts` are only for the tests.
 
 | Group | Values |
 |---|---|
-| Materials | Names, colours, sheet sizes and prices |
-| Edge band | 0.8 mm and 2 mm, with prices |
-| Sunmica | 0.8 mm at ₹850 and 1 mm at ₹1,650 a sheet, 5 mm to trim |
-| Hardware | Hinge, handle, channel, hanging rod and sliding door fitting prices |
 | Drawers | 13 mm at each side, 40 mm lower than the front, 10 mm at the rear, depths in steps of 50, groove 6 mm |
 | Sliding doors | Overlap 30, 40 mm lower than the opening, 80 mm of depth for the track |
 | Cutting | Kerf 4, sheet edge trim 10, smallest usable offcut 300 × 300 mm, shelves may turn |
@@ -265,5 +298,4 @@ Change these on the Setup screen. The starting values are in `packages/core/src/
 | Carcass | Plinth 75, kitchen rail 100 mm |
 | Hinges per door | 2 up to 900 mm, 3 up to 1600, 4 up to 2100, 5 above |
 | Common sizes | Widths, heights and depths of each product (mm) |
-| Business | Labour ₹150 per sq.ft., margin 20% on cost, GST 18% |
-| Company (under My company) | Demo address in Pune, demo GSTIN, state (Maharashtra, 27), and still empty: HSN code, bank details, terms |
+| GST | 18% |

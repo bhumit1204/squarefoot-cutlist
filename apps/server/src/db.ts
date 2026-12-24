@@ -64,6 +64,46 @@ const MIGRATIONS = [
     // Staff from before there were rights keep what they could do.
     `ALTER TABLE squarefoot.users ADD COLUMN rights text NOT NULL DEFAULT 'jobs,cutting,quotations,bills,cancelBills,products'`,
   ],
+  [
+    // Kept as they were made, like documents.
+    `CREATE TABLE squarefoot.payments (
+      seq bigint GENERATED ALWAYS AS IDENTITY,
+      id text PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('received', 'returned')), number text NOT NULL UNIQUE,
+      year text NOT NULL, sequence integer NOT NULL, date text NOT NULL,
+      "jobId" text NOT NULL REFERENCES squarefoot.jobs(id), "jobNumber" text NOT NULL, "billNumber" text,
+      "customerName" text NOT NULL, "customerPhone" text NOT NULL, amount bigint NOT NULL CHECK (amount > 0),
+      method text NOT NULL, note text NOT NULL, company text NOT NULL, "createdBy" text NOT NULL, "createdAt" text NOT NULL,
+      "cancelledAt" text, "cancelledBy" text, "cancelReason" text,
+      UNIQUE (kind, year, sequence)
+    )`,
+    'CREATE INDEX "paymentsOfJob" ON squarefoot.payments ("jobId")',
+    'ALTER TABLE squarefoot.payments ENABLE ROW LEVEL SECURITY',
+  ],
+  [
+    // The number of sheets in stock is the sum of these.
+    `CREATE TABLE squarefoot."stockMoves" (
+      seq bigint GENERATED ALWAYS AS IDENTITY,
+      id text PRIMARY KEY, kind text NOT NULL, "materialId" text NOT NULL, name text NOT NULL, sheets integer NOT NULL,
+      "jobId" text REFERENCES squarefoot.jobs(id), "jobNumber" text, note text NOT NULL, "createdBy" text NOT NULL, "createdAt" text NOT NULL
+    )`,
+    // One that is gone stays here, so that marking a job as cut can be taken back.
+    `CREATE TABLE squarefoot.offcuts (
+      seq bigint GENERATED ALWAYS AS IDENTITY,
+      id text PRIMARY KEY, "materialId" text NOT NULL, name text NOT NULL,
+      length integer NOT NULL CHECK (length > 0), width integer NOT NULL CHECK (width > 0),
+      "fromJobId" text REFERENCES squarefoot.jobs(id), "fromJobNumber" text, "createdBy" text NOT NULL, "createdAt" text NOT NULL,
+      "goneAt" text, "goneBy" text, "usedByJobId" text REFERENCES squarefoot.jobs(id)
+    )`,
+    // Jobs that are marked as cut.
+    `CREATE TABLE squarefoot.cuts (
+      "jobId" text PRIMARY KEY REFERENCES squarefoot.jobs(id), at text NOT NULL, by text NOT NULL, version integer NOT NULL, data text NOT NULL
+    )`,
+    'ALTER TABLE squarefoot."stockMoves" ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE squarefoot.offcuts ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE squarefoot.cuts ENABLE ROW LEVEL SECURITY',
+  ],
+  // When its PDF was stored in Cloudflare R2
+  ['ALTER TABLE squarefoot.documents ADD COLUMN "storedAt" text'],
 ];
 
 /** Any number, as long as every copy of the server uses the same. */

@@ -1,13 +1,14 @@
-import { financialYear, formatNumber, goLiveProblems, gstinProblem, indianDate, type Company } from '@squarefoot/core';
-import { Badge } from '../../components/Badge';
-import { Button, LinkButton } from '../../components/Button';
+import { companyProblems, financialYear, formatNumber, gstinProblem, indianDate, type Company } from '@squarefoot/core';
+import { LinkButton } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { Notice } from '../../components/Notice';
 import { NumberField } from '../../components/NumberField';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useSettings } from '../../state/SettingsContext';
 import { STATE_OPTIONS } from '../../states';
-import './DetailsTab.css';
+import '../../components/ProblemsNotice.css';
+import { BillFilesCard } from './BillFilesCard';
 
 const PREFIX = /^[A-Z0-9-]{1,5}$/;
 const prefixProblem = (prefix: string) => (PREFIX.test(prefix) ? null : '1 to 5 capital letters or digits');
@@ -21,9 +22,16 @@ export function DetailsTab() {
   const start = company.billStart.year === year ? company.billStart.number : 1;
   const gstin = company.gstin ? gstinProblem(company.gstin, company.stateCode) : null;
 
+  const missing = companyProblems(company);
+
   return (
     <>
-      <RealBillsCard company={company} onChange={change} />
+      {missing.length > 0 && (
+        <Notice tone="warning">
+          <p>Bills can be made once this is filled in:</p>
+          <ul className="problems-notice__list">{missing.map((problem) => <li key={problem}>{problem}</li>)}</ul>
+        </Notice>
+      )}
       <Card title="Company" description="Printed on every cut list, quotation and bill. Saved as you type.">
         <div className="form-grid">
           <TextField label="Company name" hint="As registered. Next to the signature" required value={company.name} onChange={(name) => change({ name })} />
@@ -55,35 +63,10 @@ export function DetailsTab() {
           <TextField label="Terms" hint="Printed at the bottom" rows={4} value={company.terms} onChange={(terms) => change({ terms })} />
         </div>
       </Card>
+      <BillFilesCard />
       <Card title="Backup" description="One file with everything: jobs, bills, customers, products and users. Keep one on a pen drive now and then, in a safe place.">
         <LinkButton variant="secondary" href="/api/backup" download>Download a backup</LinkButton>
       </Card>
     </>
-  );
-}
-
-/** Demo or real bills. Real ones only once everything a tax invoice needs is filled in. */
-function RealBillsCard({ company, onChange }: { company: Company; onChange: (changes: Partial<Company>) => void }) {
-  if (!company.demo) {
-    return (
-      <Card title="Real bills are on" description="Bills are tax invoices with numbers of their own." aside={<Badge tone="success">On</Badge>}>
-        <Button onClick={() => window.confirm('Go back to demo bills? Your real bills stay saved.') && onChange({ demo: true })}>Back to demo</Button>
-      </Card>
-    );
-  }
-  const missing = goLiveProblems(company);
-  const goLive = () => {
-    if (window.confirm('Start making real tax invoices? Check first that all rates in Setup are your own, and not the samples.')) onChange({ demo: false });
-  };
-  return (
-    <Card title="Demo bills" description="Everything is marked DEMO for now. Real bills get a number series of their own, so trying things out leaves no gaps." aside={<Badge tone="warning">Demo</Badge>}>
-      {missing.length > 0 && (
-        <div className="details__missing">
-          <p>Before you can start with real bills:</p>
-          <ul>{missing.map((problem) => <li key={problem}>{problem}</li>)}</ul>
-        </div>
-      )}
-      <Button disabled={missing.length > 0} onClick={goLive}>Start making real bills</Button>
-    </Card>
   );
 }

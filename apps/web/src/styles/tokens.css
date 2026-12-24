@@ -18,7 +18,10 @@
   --color-text-muted: #5c5a54;
   --color-text-on-accent: #ffffff;
 
-  /* Brand accent */
+  /* The green of the logo */
+  --color-brand: #16382c;
+
+  /* Accent, for buttons and links */
   --color-accent: #0b6b58;
   --color-accent-hover: #085546;
   --color-accent-soft: #e0f1ec;
@@ -28,7 +31,6 @@
   --color-sidebar-text: #bfd3cd;
   --color-sidebar-hover: #1b473f;
   --color-sidebar-active: #0f7f69;
-  --color-sidebar-brand: #f0b860;
 
   /* Icons in the summary cards, each on its soft shade */
   --color-icon-blue: #1f5fc4;

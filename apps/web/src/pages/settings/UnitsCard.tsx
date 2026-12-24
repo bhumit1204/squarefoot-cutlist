@@ -1,7 +1,7 @@
 import { Card } from '../../components/Card';
 import { Toggle } from '../../components/Toggle';
 import { useSettings } from '../../state/SettingsContext';
-import { UNITS } from '../../units';
+import { UNITS } from '@squarefoot/core';
 
 export function UnitsCard() {
   const { settings, update } = useSettings();

@@ -1,4 +1,4 @@
-import { Badge, SampleBadge } from '../components/Badge';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
@@ -10,8 +10,8 @@ import './StyleGuidePage.css';
 
 const COLOURS = [
   'page', 'surface', 'surface-hover', 'border', 'border-strong', 'text', 'text-muted',
-  'accent', 'accent-hover', 'accent-soft',
-  'sidebar', 'sidebar-hover', 'sidebar-active', 'sidebar-brand',
+  'brand', 'accent', 'accent-hover', 'accent-soft',
+  'sidebar', 'sidebar-hover', 'sidebar-active',
   'success', 'success-soft', 'warning', 'warning-soft', 'error', 'error-soft',
 ];
 
@@ -57,7 +57,6 @@ export function StyleGuidePage() {
           <Badge tone="success">Success</Badge>
           <Badge tone="warning">Warning</Badge>
           <Badge tone="error">Error</Badge>
-          <SampleBadge />
         </div>
       </Card>
       <Card title="Colours">

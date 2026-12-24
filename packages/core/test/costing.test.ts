@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, buildPanels, calculateCost, edgeBandLengths, optimize, quotationAmounts,
-  sampleSettings, splitGst, sqftHundredths,
-  type HardwareUse, type Panel, type Product, type Settings,
+  buildPanels, calculateCost, edgeBandLengths, optimize, quotationAmounts, splitGst, sqftHundredths, type HardwareUse, type Panel, type Product, type Settings,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 import { allocate } from '../src/costing/allocate';
 import { kitchen, recordFactory, tvUnit, wardrobe } from './helpers';
 

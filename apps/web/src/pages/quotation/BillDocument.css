@@ -34,11 +34,25 @@
   justify-content: space-between;
   gap: var(--space-5);
   padding-bottom: var(--space-4);
-  border-bottom: 3px solid var(--color-accent);
+  border-bottom: 3px solid var(--color-brand);
+  print-color-adjust: exact;
+}
+
+.bill__header .logo {
+  width: 52mm;
+}
+
+.bill__company {
+  text-align: right;
+}
+
+.bill__company-name {
+  margin-top: var(--space-1);
+  font-weight: var(--font-weight-bold);
 }
 
 .bill__title {
-  color: var(--color-accent);
+  color: var(--color-brand);
   font-size: var(--font-size-xl);
 }
 
@@ -52,6 +66,11 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
+}
+
+/* A long address wraps, so that the number and date stay next to it */
+.bill__parties > div {
+  flex: 1 1 200px;
 }
 
 .bill__label {
@@ -203,6 +222,18 @@
 }
 
 @media (max-width: 600px) {
+  .bill__header {
+    gap: var(--space-3);
+  }
+
+  .bill__header .logo {
+    width: 120px;
+  }
+
+  .bill__company {
+    font-size: var(--font-size-xs);
+  }
+
   .bill__items .bill__drawing {
     width: 72px;
   }
@@ -218,7 +249,9 @@
 }
 
 @media print {
+  /* A little tighter than on screen, so that a usual job fits on one page */
   .bill {
+    gap: var(--space-4);
     max-width: none;
     /* Pushes the signatures to the foot of a one-page document */
     min-height: 262mm;
@@ -226,6 +259,15 @@
     overflow: visible;
     border: 0;
     box-shadow: none;
+    font-size: 0.8125rem;
+  }
+
+  .bill__items td {
+    padding: var(--space-2);
+  }
+
+  .bill__signatures {
+    padding-top: var(--space-6);
   }
 
   /* Fixed things are repeated on every page */

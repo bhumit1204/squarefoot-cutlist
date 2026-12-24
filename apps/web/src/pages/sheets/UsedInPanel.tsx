@@ -20,9 +20,10 @@ export function UsedInPanel({ result, order, focus }: { result: OptimizeResult; 
 
   const piece = focus.placement === null ? undefined : pieces[0];
   const material = sheetType(focus.materialId, order.settingsSnapshot);
+  const isOffcut = result.sheets.some((s) => s.stockOffcut && s.materialId === focus.materialId && s.sheetNumber === focus.sheetNumber);
   const title = piece
     ? `${piece.name}${piece.face ? `, ${piece.face} side` : ''}`
-    : `Sheet ${focus.sheetNumber}, ${[material?.name, material?.colour].filter(Boolean).join(', ')}`;
+    : `${isOffcut ? 'Offcut' : `Sheet ${focus.sheetNumber}`}, ${[material?.name, material?.colour].filter(Boolean).join(', ')}`;
   const place = piece
     ? [
         products[0]?.name ?? 'Not for a product',

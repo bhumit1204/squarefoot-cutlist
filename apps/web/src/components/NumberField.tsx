@@ -1,7 +1,7 @@
 import { formatDecimal, parseDecimal } from '@squarefoot/core';
 import { useState } from 'react';
 import { useUnits } from '../state/useUnits';
-import { parseLength } from '../units';
+import { parseLength } from '@squarefoot/core';
 import { Field, type FieldProps } from './Field';
 
 interface ValueProps extends FieldProps {

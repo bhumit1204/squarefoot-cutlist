@@ -5,13 +5,17 @@
 @media print {
   .print-header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
     margin-bottom: var(--space-5);
     padding-bottom: var(--space-3);
-    border-bottom: 2px solid var(--color-accent);
+    border-bottom: 2px solid var(--color-brand);
     print-color-adjust: exact;
+  }
+
+  .print-header .logo {
+    width: 36mm;
   }
 
   .print-header__details {

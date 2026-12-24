@@ -1,11 +1,10 @@
-import { formatDecimal, type DocumentCustomer, type DocumentKind, type DocumentOrder, type QuotationAmounts } from '@squarefoot/core';
-import { Logo } from '../../components/Logo';
-import { doorText } from '../../doorText';
+import { doorText, formatDecimal, type DocumentCustomer, type DocumentKind, type DocumentOrder, type QuotationAmounts } from '@squarefoot/core';
 import { amount, amountInWords, longDate, rupees } from '../../format';
 import { stateName } from '../../states';
 import { productColour } from '../../components/productColour';
 import { UnitContext, useUnits } from '../../state/useUnits';
 import { ProductSketch } from '../job/ProductSketch';
+import { DocumentHeader } from './DocumentHeader';
 import './BillDocument.css';
 
 interface Props {
@@ -20,6 +19,8 @@ interface Props {
   /** Not a real one. */
   demo: boolean;
   cancelled?: boolean;
+  /** Received before the bill was made. */
+  advance?: number | undefined;
 }
 
 /** The quotation or bill as the customer sees it: one A4 page on screen, and the same on paper. */
@@ -27,7 +28,7 @@ export function BillDocument(props: Props) {
   return <UnitContext value={props.order.settingsSnapshot.units}><Page {...props} /></UnitContext>;
 }
 
-function Page({ kind, amounts, order, customer, date, number, demo, cancelled }: Props) {
+function Page({ kind, amounts, order, customer, date, number, demo, cancelled, advance = 0 }: Props) {
   const { company, gst, materials, laminates } = order.settingsSnapshot;
   const { size, unit, label: unitLabel } = useUnits();
   const isBill = kind === 'bill';
@@ -49,16 +50,7 @@ function Page({ kind, amounts, order, customer, date, number, demo, cancelled }:
     <article className="bill" aria-label={title}>
       {watermark && <p className="bill__watermark">{watermark}</p>}
 
-      <header className="bill__header">
-        <div>
-          <Logo />
-          <p className="bill__address">{company.address}</p>
-          {company.gstin && <p>GSTIN: {company.gstin}</p>}
-          <p>State: {stateName(company.stateCode)}</p>
-          {(company.phone || company.email) && <p>{[company.phone, company.email].filter(Boolean).join(', ')}</p>}
-        </div>
-        <h2 className="bill__title">{title}</h2>
-      </header>
+      <DocumentHeader title={title} company={company} />
 
       <div className="bill__parties">
         <div>
@@ -88,7 +80,7 @@ function Page({ kind, amounts, order, customer, date, number, demo, cancelled }:
         <thead>
           <tr>
             <th scope="col">No.</th>
-            <th scope="col">Drawing</th>
+            {!isBill && <th scope="col">Drawing</th>}
             <th scope="col">Item</th>
             <th scope="col" className="bill__number">Qty</th>
             {perSqft && <th scope="col" className="bill__number">Area (sq.ft.)</th>}
@@ -105,9 +97,11 @@ function Page({ kind, amounts, order, customer, date, number, demo, cancelled }:
             return (
               <tr key={line.productId ?? 'extras'}>
                 <td>{i + 1}</td>
-                <td className="bill__drawing">
-                  {product && <ProductSketch product={product} settings={order.settingsSnapshot} colour={productColour(order, product.id)} size="bill" />}
-                </td>
+                {!isBill && (
+                  <td className="bill__drawing">
+                    {product && <ProductSketch product={product} settings={order.settingsSnapshot} colour={productColour(order, product.id)} size="bill" />}
+                  </td>
+                )}
                 <td>
                   <span className="bill__item-name">{line.description}</span>
                   {product && (
@@ -151,6 +145,14 @@ function Page({ kind, amounts, order, customer, date, number, demo, cancelled }:
           <dd>{amount(amounts.roundOff)}</dd>
           <dt className="bill__grand">Total</dt>
           <dd className="bill__grand">{rupees(amounts.total)}</dd>
+          {isBill && advance > 0 && (
+            <>
+              <dt>Advance received</dt>
+              <dd>{amount(advance)}</dd>
+              <dt><strong>{advance > amounts.total ? 'To be returned' : 'Balance to pay'}</strong></dt>
+              <dd><strong>{rupees(Math.abs(amounts.total - advance))}</strong></dd>
+            </>
+          )}
         </dl>
       </div>
 

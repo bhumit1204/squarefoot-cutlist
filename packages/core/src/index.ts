@@ -17,9 +17,8 @@ export {
 } from './order';
 export { clearPanelEdits, editPanel, joinPieces, removePanel, separatePieces, type PanelChanges } from './editPanels';
 export { groupByMaterial, orderToCut, setSizeAdjustment, sizeAdjustmentFor } from './sizeAdjust';
-export { sampleCustomers, sampleOrder } from './sampleJob';
 export { cutSize } from './cutSize';
-export { optimize, sheetUsage } from './optimizer/optimize';
+export { fittingOffcuts, optimize, sheetUsage } from './optimizer/optimize';
 export {
   buildHardware, buildPanels, hingesForDoor, piecesPerUnit, productModel, type ModelPiece, type ProductModel,
 } from './products/build';
@@ -31,12 +30,20 @@ export {
 } from './custom/edit';
 export { sectionOpenings, toCustom } from './custom/convert';
 export { allSections, hasFronts, pathTo } from './custom/tree';
-export { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';
+export { startSettings } from './startSettings';
+export { unpricedInJob, unpricedItems } from './costing/unpriced';
 export { fillOrder, fillSettings } from './migrate';
 export { hideRates, ratesText } from './rates';
-export { financialYear, formatNumber, goLiveProblems, indianDate, nextNumber } from './documents';
+export { companyProblems, financialYear, formatNumber, indianDate, nextNumber } from './documents';
 export { gstinProblem } from './gstin';
 export { code128, type Barcode } from './code128';
 export { jobProblem, priceJob, type JobPrice } from './priceJob';
 export { stickerCode, jobNumberIn } from './stickers';
 export * from './catalogue';
+export * from './payments';
+export { amountInWords } from './words';
+export { doorText } from './doorText';
+export * from './report';
+export { frontView, type FrontShape } from './frontView';
+export { LOGO } from './logo';
+export * from './units';

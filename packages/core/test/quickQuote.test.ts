@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, availableMaterials, createProduct, defaultMaterials, editPanel, emptyOrder, hasSplitBack, optimize,
-  orderProblems, rememberProducts, saveProduct, setJobMaterials, setOwnMaterials, sampleSettings,
-  updateJobSettings, withWidth, type Order, type Product, type Settings,
+  availableMaterials, createProduct, defaultMaterials, editPanel, emptyOrder, hasSplitBack, optimize, orderProblems, rememberProducts, saveProduct, setJobMaterials, setOwnMaterials, updateJobSettings, withWidth, type Order, type Product, type Settings,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 import { kitchen, recordFactory, tvUnit, wardrobe } from './helpers';
 
 const newRecord = recordFactory();

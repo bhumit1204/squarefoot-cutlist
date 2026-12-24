@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
-  code128, financialYear, fromCatalogue, orderProblems, priceWithGst, suggestCode, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobNumberIn, nextNumber,
-  optimize, orderToCut, priceJob, ratesText, sampleOrder, sampleSettings, saveProduct, stickerCode, type Order,
+  code128, fillSettings, jobProblem, startSettings, unpricedItems, financialYear, fromCatalogue, orderProblems, priceWithGst, suggestCode, formatNumber, companyProblems, gstinProblem, hideRates, indianDate, jobNumberIn, nextNumber, optimize, orderToCut, priceJob, ratesText, saveProduct, stickerCode, type Order,
 } from '../src';
+import { sampleOrder, sampleSettings } from '../src/samples';
 
 const newRecord = () => ({ id: 'new', createdAt: '', updatedAt: '' });
 
@@ -33,11 +33,26 @@ test('a GSTIN is checked for typing mistakes', () => {
   expect(gstinProblem('99AAPFU0939F1ZV')).toMatch('state');
 });
 
-test('the demo company cannot make real bills', () => {
-  expect(goLiveProblems(sampleSettings.company)).toHaveLength(3);
-  const company = { ...sampleSettings.company, address: '1 Main Road', gstin: '27AAPFU0939F1ZV', hsn: '9403' };
-  expect(goLiveProblems(company)).toEqual([]);
-  expect(goLiveProblems({ ...company, billPrefix: 'TOOLONG' })).toHaveLength(1);
+test('bills need complete company details', () => {
+  expect(companyProblems(startSettings.company)).toHaveLength(3);
+  expect(companyProblems(sampleSettings.company)).toEqual([]);
+  expect(companyProblems({ ...sampleSettings.company, billPrefix: 'TOOLONG' })).toHaveLength(1);
+});
+
+test('a new business starts without prices, and nothing is quoted before they are entered', () => {
+  expect(unpricedItems(startSettings)).toHaveLength(10);
+  expect(unpricedItems(sampleSettings)).toEqual([]);
+  const free = { ...sampleSettings, hardware: sampleSettings.hardware.map((h) => (h.kind === 'handle' || h.kind === 'sliding' ? { ...h, price: 0 } : h)) };
+  const order = orderToCut({ ...sampleOrder, settingsSnapshot: free });
+  const layout = optimize(order.panels, free);
+  // Only what this job uses
+  expect(priceJob(order, layout, undefined, 'cost')).toMatchObject({ amounts: null, noPrice: ['Handle'] });
+  expect(jobProblem(order, layout, 'sqft')).toMatch('Handle');
+});
+
+test('what the demo printed for the company is not kept', () => {
+  const company = { ...sampleSettings.company, address: 'Demo address, Pune, Maharashtra', gstin: 'Demo (not registered)' };
+  expect(fillSettings({ ...sampleSettings, company }).company).toMatchObject({ address: '', gstin: '' });
 });
 
 test('barcode of "A", worked out by hand', () => {

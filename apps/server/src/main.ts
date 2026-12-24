@@ -6,8 +6,8 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { indianDate } from '@squarefoot/core';
 import type { Context } from 'hono';
 import { createApp } from './app';
+import { openFiles } from './files';
 import { backUpDaily } from './backup';
-import { moveOldData } from './oldData';
 import { DATA_FOLDER, openDb, usesSupabase, WEB_FOLDER } from './open';
 import { readWebFiles } from './webFiles';
 
@@ -17,7 +17,6 @@ const port = Number(process.env.PORT ?? (isDev ? 8787 : 8080));
 const HOUR_MS = 60 * 60 * 1000;
 
 const db = await openDb();
-if (await moveOldData(db, DATA_FOLDER)) console.log('Your jobs, bills and users from before are moved to the new database.');
 const makeBackup = () =>
   backUpDaily(db, join(DATA_FOLDER, 'backups'), indianDate(new Date()))
     .catch((error: unknown) => console.error('The daily backup could not be made:', error));
@@ -31,7 +30,7 @@ function addressOf(c: Context): string {
   const before = isThisComputer(direct) ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined;
   return before ?? direct;
 }
-const app = createApp(db, { addressOf, secure: false, isLocal: (c) => isThisComputer(addressOf(c)) });
+const app = createApp(db, { addressOf, secure: false, files: openFiles(process.env), isLocal: (c) => isThisComputer(addressOf(c)) });
 
 if (!isDev) {
   if (!existsSync(join(WEB_FOLDER, 'index.html'))) {

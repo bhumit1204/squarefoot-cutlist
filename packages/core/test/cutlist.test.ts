@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, applySettings, clearPanelEdits, cutSize, edgeBandLengths, editPanel, groupByMaterial,
-  optimize, orderProblems, orderToCut, putProduct, removePanel, sampleOrder, sampleSettings,
-  setSizeAdjustment, type Order, type Panel,
+  applySettings, clearPanelEdits, cutSize, edgeBandLengths, editPanel, groupByMaterial, optimize, orderProblems, orderToCut, putProduct, removePanel, setSizeAdjustment, type Order, type Panel,
 } from '../src';
+import { SAMPLE_IDS, sampleOrder, sampleSettings } from '../src/samples';
 import { recordFactory } from './helpers';
 
 const newRecord = recordFactory();

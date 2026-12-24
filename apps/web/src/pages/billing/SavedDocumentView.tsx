@@ -1,11 +1,9 @@
 import type { SavedDocument } from '@squarefoot/core';
 import { useEffect, useRef, useState } from 'react';
 import { Button, LinkButton } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { PrintButton } from '../../components/PrintButton';
-import { TextField } from '../../components/TextField';
 import { dateAndTime, documentNumber, wholeRupees } from '../../format';
 import { goTo, JOB_PAGES, pageLink, useCanOpen } from '../../routes';
 import { api } from '../../state/api';
@@ -14,6 +12,9 @@ import { useSession } from '../../state/SessionContext';
 import { useAction } from '../../state/useAction';
 import { useDocuments } from '../../state/useDocuments';
 import { BillDocument } from '../quotation/BillDocument';
+import { CancelDialog } from './CancelDialog';
+import { PaymentDialog } from './PaymentDialog';
+import { PaymentsOfJob } from './PaymentsOfJob';
 
 /** One saved bill or quotation, to print again, look back at or cancel. */
 export function SavedDocumentView({ id }: { id: string }) {
@@ -24,6 +25,7 @@ export function SavedDocumentView({ id }: { id: string }) {
   const { documents } = useDocuments();
   const [saved, setSaved] = useState<SavedDocument | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const { busy, error, run } = useAction();
 
   const load = useRef(() => run(async () => setSaved(await api<SavedDocument>('GET', `/documents/${id}`))));
@@ -46,6 +48,9 @@ export function SavedDocumentView({ id }: { id: string }) {
     );
   }
   const others = (documents ?? []).filter((d) => d.kind === saved.kind && d.number === saved.number && d.id !== saved.id);
+  // Once there is a bill, payments are recorded there.
+  const billed = (documents ?? []).some((d) => d.kind === 'bill' && d.jobId === saved.jobId && !d.cancelled && !d.demo);
+  const canPay = can('payments') && !saved.demo && !saved.cancelled && (saved.kind === 'bill' || !billed);
   const newest = others.find((d) => d.revision > saved.revision);
 
   return (
@@ -60,6 +65,8 @@ export function SavedDocumentView({ id }: { id: string }) {
               {back}
               {jobPage && <Button disabled={busy} onClick={() => void run(async () => { await openJob(saved.jobId); goTo(jobPage.id); })}>Open the job</Button>}
               {saved.kind === 'bill' && !saved.cancelled && can('cancelBills') && <Button onClick={() => setCancelling(true)}>Cancel bill</Button>}
+              {canPay && <Button onClick={() => setPaying(true)}>{saved.kind === 'bill' ? 'Record payment' : 'Record advance'}</Button>}
+              <LinkButton variant="secondary" href={`/api/documents/${saved.id}/pdf`} download>Download PDF</LinkButton>
               <PrintButton />
             </>
           }
@@ -82,34 +89,25 @@ export function SavedDocumentView({ id }: { id: string }) {
           ))}
         </p>
       )}
+      {saved.paid !== undefined && <PaymentsOfJob bill={saved} paid={saved.paid} />}
       <BillDocument
         kind={saved.kind} amounts={saved.amounts} order={saved.order} customer={saved.customer} date={saved.date}
-        number={documentNumber(saved)} demo={saved.demo} cancelled={Boolean(saved.cancelled)}
+        number={documentNumber(saved)} demo={saved.demo} cancelled={Boolean(saved.cancelled)} advance={saved.advance}
       />
-      {cancelling && <CancelDialog document={saved} onDone={setSaved} onClose={() => setCancelling(false)} />}
+      {paying && (
+        <PaymentDialog
+          job={{ jobId: saved.jobId, jobNumber: saved.jobNumber, customerName: saved.customerName, billTotal: saved.kind === 'bill' ? saved.total : undefined }}
+          onClose={() => setPaying(false)} onSaved={(payment) => goTo('billing', `receipt-${payment.id}`)}
+        />
+      )}
+      {cancelling && (
+        <CancelDialog
+          title={`Cancel bill ${saved.number}?`} keep="Keep the bill" confirm="Cancel the bill" hint="Such as: wrong size, customer changed the order"
+          description="The bill stays in the list, marked as cancelled. This can’t be undone. You can then make a new bill for the job. What was paid stays with the job."
+          onClose={() => setCancelling(false)}
+          onCancel={async (reason) => setSaved(await api<SavedDocument>('POST', `/documents/${saved.id}/cancel`, { reason }))}
+        />
+      )}
     </>
-  );
-}
-
-function CancelDialog({ document: bill, onDone, onClose }: {
-  document: SavedDocument;
-  onDone: (bill: SavedDocument) => void;
-  onClose: () => void;
-}) {
-  const [reason, setReason] = useState('');
-  const { busy, error, run } = useAction();
-  const cancel = () => run(async () => {
-    onDone(await api<SavedDocument>('POST', `/documents/${bill.id}/cancel`, { reason }));
-    onClose();
-  });
-  return (
-    <Dialog
-      title={`Cancel bill ${bill.number}?`} onClose={onClose}
-      description="The bill stays in the list, marked as cancelled. This can’t be undone. You can then make a new bill for the job."
-      actions={<><Button onClick={onClose}>Keep the bill</Button><Button variant="danger" disabled={busy || !reason} onClick={cancel}>Cancel the bill</Button></>}
-    >
-      <TextField label="Reason" hint="Such as: wrong size, customer changed the order" selectOnMount value={reason} onChange={setReason} />
-      {error && <Notice tone="error">{error}.</Notice>}
-    </Dialog>
   );
 }

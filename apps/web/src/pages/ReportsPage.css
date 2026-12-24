@@ -1,0 +1,13 @@
+.reports__period {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
+  gap: var(--space-4);
+}
+
+.reports__date {
+  white-space: nowrap;
+}
+
+.reports__sum td {
+  font-weight: var(--font-weight-bold);
+}

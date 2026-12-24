@@ -5,13 +5,15 @@ import { CompanyPage } from './pages/CompanyPage';
 import { CutListPage } from './pages/CutListPage';
 import { JobPage } from './pages/JobPage';
 import { QuotationPage } from './pages/QuotationPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SheetLayoutPage } from './pages/SheetLayoutPage';
 import { StickersPage } from './pages/StickersPage';
+import { StockPage } from './pages/StockPage';
 import { StyleGuidePage } from './pages/StyleGuidePage';
 import { useSession } from './state/SessionContext';
 
-export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'billing' | 'company' | 'settings' | 'stickers' | 'style-guide';
+export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'style-guide';
 
 interface Page {
   id: PageId;
@@ -32,7 +34,9 @@ export const JOB_PAGES: Page[] = [
 ];
 /** About the business as a whole. */
 export const BUSINESS_PAGES: Page[] = [
-  { id: 'billing', title: 'Billing', component: BillingPage, rights: ['quotations', 'bills', 'cancelBills'] },
+  { id: 'billing', title: 'Billing', component: BillingPage, rights: ['quotations', 'bills', 'cancelBills', 'payments'] },
+  { id: 'stock', title: 'Stock', component: StockPage, rights: ['stock'] },
+  { id: 'reports', title: 'Reports', component: ReportsPage, rights: [] },
   { id: 'company', title: 'My company', staffTitle: { without: 'owner', title: 'Products' }, component: CompanyPage, rights: ['products'] },
   { id: 'settings', title: 'Setup', component: SettingsPage, rights: [] },
 ];

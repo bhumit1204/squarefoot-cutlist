@@ -1,4 +1,5 @@
-import { allSections, type Product } from '@squarefoot/core';
+import { allSections } from './custom/tree';
+import type { Product } from './types';
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 

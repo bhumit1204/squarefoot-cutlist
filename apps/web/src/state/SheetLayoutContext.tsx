@@ -9,8 +9,11 @@ export type SheetLayoutState =
   | { status: 'blocked' }
   | { status: 'working' }
   | { status: 'failed'; error: string }
-  /** `order` has the size adjustments included, and is what `result` was worked out from. */
-  | { status: 'ready'; result: OptimizeResult; order: Order };
+  /**
+   * `order` has the size adjustments included, and is what `result` was worked out from.
+   * `cutting` is how it is cut with the offcuts chosen from stock. The price goes by `result`, without them.
+   */
+  | { status: 'ready'; result: OptimizeResult; cutting: OptimizeResult; order: Order };
 
 /** While someone is typing, wait for a pause before working out the layout again. */
 const PAUSE_MS = 150;
@@ -36,8 +39,8 @@ function useWorkedOutLayout(): SheetLayoutState {
 
   // Everything the layout depends on. The customer, for one, isn't part of it.
   const key = useMemo(
-    () => JSON.stringify([order.panels, order.settingsSnapshot]),
-    [order.panels, order.settingsSnapshot],
+    () => JSON.stringify([order.panels, order.settingsSnapshot, order.stockOffcuts ?? []]),
+    [order.panels, order.settingsSnapshot, order.stockOffcuts],
   );
   const [reply, setReply] = useState<{ key: string; reply: OptimizerReply } | null>(null);
 
@@ -51,8 +54,8 @@ function useWorkedOutLayout(): SheetLayoutState {
         worker?.terminate();
       };
       worker.onerror = () => setReply({ key, reply: { error: 'The optimizer could not start.' } });
-      const [panels, settings] = JSON.parse(key) as [OptimizerRequest['panels'], OptimizerRequest['settings']];
-      worker.postMessage({ panels, settings } satisfies OptimizerRequest);
+      const [panels, settings, stockOffcuts] = JSON.parse(key) as [OptimizerRequest['panels'], OptimizerRequest['settings'], OptimizerRequest['stockOffcuts']];
+      worker.postMessage({ panels, settings, stockOffcuts } satisfies OptimizerRequest);
     }, PAUSE_MS);
     // Stops work on a job that has changed since.
     return () => {
@@ -66,6 +69,6 @@ function useWorkedOutLayout(): SheetLayoutState {
     if (idle) return { status: 'empty' };
     if (reply?.key !== key) return { status: 'working' };
     if ('error' in reply.reply) return { status: 'failed', error: reply.reply.error };
-    return { status: 'ready', result: reply.reply.result, order };
+    return { status: 'ready', result: reply.reply.result, cutting: reply.reply.cutting, order };
   }, [blocked, idle, key, reply, order]);
 }

@@ -1,5 +1,4 @@
 import type { HingeStep } from '@squarefoot/core';
-import { SampleBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
@@ -28,7 +27,7 @@ export function HingesCard() {
     save(steps.map((step, i) => (i === index ? { ...step, ...changes } : step)));
 
   return (
-    <Card title="Hinges per door" aside={<SampleBadge />}>
+    <Card title="Hinges per door">
       <DataTable caption="Hinges per door, by door height" columns={columns(unit)}>
         {steps.map((step, i) => (
           // Steps have no id. Including the count redraws all rows when one is added or deleted.

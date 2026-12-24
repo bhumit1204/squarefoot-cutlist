@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, addDivider, addFront, buildHardware, clearSection, frontTarget, moveDivider, productModel, productProblem,
-  removeDivider, resizeSection, sampleSettings, sectionOpenings, setDrawers, setFront, setRod, spaceEvenly, toCustom,
-  type CustomProduct, type Product, type Section,
+  addDivider, addFront, buildHardware, clearSection, frontTarget, moveDivider, productModel, productProblem, removeDivider, resizeSection, sectionOpenings, setDrawers, setFront, setRod, spaceEvenly, toCustom, type CustomProduct, type Product, type Section,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 import { box, kitchen, recordFactory, table, tvUnit, wardrobe, withRules, withSections } from './helpers';
 
 // Worked out by hand. The box is 900 × 2100 × 580 without a plinth, so the inside is 864 × 2064.

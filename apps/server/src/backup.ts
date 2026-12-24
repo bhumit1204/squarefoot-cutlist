@@ -1,7 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { RIGHTS } from '@squarefoot/core';
 import type { Db, Row } from './db';
 
 /** What a backup holds, with the columns in it. Logins that are open aren't worth keeping. */
@@ -15,15 +14,26 @@ const TABLES: { name: string; columns: string[]; order: string }[] = [
     name: 'documents', order: 'seq',
     columns: [
       'id', 'kind', 'number', 'revision', 'demo', 'year', 'sequence', 'date', 'jobId', 'jobNumber', 'customerName', 'customerPhone',
-      'total', 'cost', 'data', 'createdBy', 'createdAt', 'cancelledAt', 'cancelledBy', 'cancelReason',
+      'total', 'cost', 'data', 'createdBy', 'createdAt', 'cancelledAt', 'cancelledBy', 'cancelReason', 'storedAt',
     ],
   },
+  {
+    name: 'payments', order: 'seq',
+    columns: [
+      'id', 'kind', 'number', 'year', 'sequence', 'date', 'jobId', 'jobNumber', 'billNumber', 'customerName', 'customerPhone', 'amount',
+      'method', 'note', 'company', 'createdBy', 'createdAt', 'cancelledAt', 'cancelledBy', 'cancelReason',
+    ],
+  },
+  { name: '"stockMoves"', columns: ['id', 'kind', 'materialId', 'name', 'sheets', 'jobId', 'jobNumber', 'note', 'createdBy', 'createdAt'], order: 'seq' },
+  {
+    name: 'offcuts', order: 'seq',
+    columns: ['id', 'materialId', 'name', 'length', 'width', 'fromJobId', 'fromJobNumber', 'createdBy', 'createdAt', 'goneAt', 'goneBy', 'usedByJobId'],
+  },
+  { name: 'cuts', columns: ['jobId', 'at', 'by', 'version', 'data'], order: '"jobId"' },
   { name: 'catalogue', columns: ['id', 'code', 'data'], order: 'id' },
 ];
-/** SQLite, used before, has 0 and 1 for these. */
-const BOOLEANS = ['active', 'demo'];
 /** Backups from before there were rights don't have them. Those staff could do everything. */
-const MISSING: Row = { rights: RIGHTS.join(',') };
+const MISSING: Row = { rights: 'jobs,cutting,quotations,bills,cancelBills,products' };
 const FORMAT = 'squarefoot-backup-1';
 
 export type Tables = Record<string, Row[]>;
@@ -60,10 +70,7 @@ export async function restore(db: Db, tables: Tables): Promise<void> {
     for (const { name, columns } of TABLES) {
       const places = columns.map((_, i) => `$${i + 1}`).join(', ');
       for (const row of tables[name] ?? []) {
-        const values = columns.map((column) => {
-          const value = (row[column] ?? MISSING[column] ?? null) as string | number | boolean | null;
-          return BOOLEANS.includes(column) ? Boolean(value) : value;
-        });
+        const values = columns.map((column) => (row[column] ?? MISSING[column] ?? null) as string | number | boolean | null);
         await tx.query(`INSERT INTO squarefoot.${name} (${list(columns)}) VALUES (${places})`, values);
       }
     }

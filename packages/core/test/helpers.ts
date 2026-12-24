@@ -1,7 +1,7 @@
 import {
-  SAMPLE_IDS, buildPanels, sampleSettings,
-  type CuttingRules, type CustomProduct, type KitchenBase, type NewRecord, type Product, type Section, type Settings, type TvUnit, type Wardrobe,
+  buildPanels, type CuttingRules, type CustomProduct, type KitchenBase, type NewRecord, type Product, type Section, type Settings, type TvUnit, type Wardrobe,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 
 const DATE = '2026-01-01T00:00:00.000Z';
 

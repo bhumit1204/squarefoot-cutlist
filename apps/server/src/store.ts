@@ -1,6 +1,6 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
-  can, fillOrder, fillSettings, hideRates, nextOrderNumber, ratesText, sampleCustomers, sampleOrder, sampleSettings, RIGHTS,
+  can, fillOrder, fillSettings, hideRates, nextOrderNumber, ratesText, RIGHTS, startSettings,
   type CatalogueItem, type Customer, type JobSummary, type Order, type Right, type Role, type Settings, type User,
 } from '@squarefoot/core';
 import type { Db, Row } from './db';
@@ -28,7 +28,7 @@ const text = (value: unknown, what: string, max = 200): string => {
   if (typeof value !== 'string' || value.length > max) throw new Problem(400, `${what} isn’t valid`);
   return value;
 };
-const id = (value: unknown) => {
+export const checkId = (value: unknown) => {
   if (typeof value !== 'string' || !/^[0-9a-f-]{36}$/i.test(value)) throw new Problem(400, 'The id isn’t valid');
   return value;
 };
@@ -118,11 +118,19 @@ export function changeUser(
   });
 }
 
+/** Their name stays on the jobs and bills they made, as those keep it themselves. */
+export function deleteUser(db: Db, userId: string): Promise<void> {
+  return db.transaction(async (tx) => {
+    await tx.query('DELETE FROM squarefoot.sessions WHERE "userId" = $1', [userId]);
+    await tx.query('DELETE FROM squarefoot.users WHERE id = $1', [userId]);
+  });
+}
+
 // Settings
 
 export async function readSettings(db: Db): Promise<{ settings: Settings; version: number }> {
   const [row] = await db.query('SELECT version, data FROM squarefoot.settings WHERE id = 1');
-  if (!row) return { settings: sampleSettings, version: 0 };
+  if (!row) return { settings: startSettings, version: 0 };
   return { settings: fillSettings(parse<Settings>(row)), version: row.version as number };
 }
 
@@ -153,7 +161,7 @@ export const findCustomer = async (db: Db, customerId: string | null): Promise<C
 
 export async function saveCustomer(db: Db, input: Customer): Promise<void> {
   const customer: Customer = {
-    id: id(input.id), createdAt: text(input.createdAt, 'The date'), updatedAt: text(input.updatedAt, 'The date'),
+    id: checkId(input.id), createdAt: text(input.createdAt, 'The date'), updatedAt: text(input.updatedAt, 'The date'),
     name: text(input.name, 'The name'), phone: text(input.phone, 'The phone number'),
     address: text(input.address, 'The address', 1000), stateCode: text(input.stateCode, 'The state', 2),
     ...(input.gstin && { gstin: text(input.gstin, 'The GSTIN', 15) }),
@@ -192,7 +200,7 @@ export const orderFor = async (db: Db, user: User, order: Order): Promise<Order>
 /** The stored job with only the changes that belong to the cut list. The rest stays, whatever was sent. */
 export const withCutListOf = (stored: Order, sent: Order): Order => ({
   ...stored,
-  panels: sent.panels, sizeAdjustments: sent.sizeAdjustments, updatedAt: sent.updatedAt,
+  panels: sent.panels, sizeAdjustments: sent.sizeAdjustments, stockOffcuts: sent.stockOffcuts ?? [], updatedAt: sent.updatedAt,
   products: stored.products.map(({ panelEdits: _, ...product }) => {
     const panelEdits = sent.products.find((p) => p.id === product.id)?.panelEdits;
     return { ...product, ...(panelEdits && { panelEdits }) };
@@ -234,7 +242,7 @@ export function isOrder(order: Order | undefined): order is Order {
 export async function saveJob(db: Db, user: User, input: Order, version: number): Promise<{ version: number; number: string }> {
   if (!isOrder(input)) throw new Problem(400, 'The job isn’t complete');
   return db.transaction(async (tx) => {
-    const stored = await readJob(tx, id(input.id));
+    const stored = await readJob(tx, checkId(input.id));
     const isWhole = can(user, 'jobs');
     if (!isWhole && !stored) throw new Problem(403, 'You don’t have the right to make jobs');
     if ((stored?.version ?? 0) !== version) {
@@ -271,7 +279,7 @@ export async function saveCatalogueItem(db: Db, item: CatalogueItem): Promise<vo
   const code = text(item.code, 'The code', 24).trim();
   if (!/^[A-Za-z0-9./-]+$/.test(code)) throw new Problem(400, 'A code has only letters, digits, dots, dashes and slashes');
   if (!item.product?.type) throw new Problem(400, 'The product isn’t complete');
-  const itemId = id(item.id);
+  const itemId = checkId(item.id);
   await db.transaction(async (tx) => {
     const others = await tx.query('SELECT 1 FROM squarefoot.catalogue WHERE lower(code) = lower($1) AND id <> $2', [code, itemId]);
     if (others.length > 0) throw new Problem(400, `Another product already has the code ${code}`);
@@ -283,21 +291,3 @@ export async function saveCatalogueItem(db: Db, item: CatalogueItem): Promise<vo
 }
 export const deleteCatalogueItem = async (db: Db, itemId: string) =>
   void (await db.query('DELETE FROM squarefoot.catalogue WHERE id = $1', [itemId]));
-
-// The first start
-
-export interface ImportData {
-  settings?: Settings;
-  customers?: Customer[];
-  jobs?: Order[];
-}
-
-/** Fills a new database with what was kept in a browser before, or else with the samples. */
-export async function fillDb(db: Db, owner: User, data: ImportData | undefined): Promise<void> {
-  await saveSettings(db, fillSettings(data?.settings), 0);
-  for (const customer of data?.customers ?? sampleCustomers) await saveCustomer(db, customer);
-  // Oldest first, so that the last one used comes first in the list.
-  for (const job of (data?.jobs ?? [sampleOrder]).toReversed()) {
-    if (isOrder(job)) await saveJob(db, owner, fillOrder(job), 0);
-  }
-}

@@ -1,11 +1,10 @@
 import type { Product, SizePresets } from '@squarefoot/core';
 import { useState } from 'react';
-import { SampleBadge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Field, type FieldProps } from '../../components/Field';
 import { useUnits } from '../../state/useUnits';
-import { parseLength } from '../../units';
+import { parseLength } from '@squarefoot/core';
 import { useSettings } from '../../state/SettingsContext';
 import { PRODUCT_SIZE } from './limits';
 
@@ -29,7 +28,7 @@ export function SizePresetsCard() {
   const { label: unit } = useUnits();
 
   return (
-    <Card title="Common sizes" description="Offered as buttons on the Job screen. Separate them with commas." aside={<SampleBadge />}>
+    <Card title="Common sizes" description="Offered as buttons on the Job screen. Separate them with commas.">
       <DataTable caption="Common sizes of each product" columns={columns(unit)}>
         {PRODUCTS.map(({ type, name }) => (
           <tr key={type}>

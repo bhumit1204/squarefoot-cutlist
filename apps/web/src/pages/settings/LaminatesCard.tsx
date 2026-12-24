@@ -1,4 +1,3 @@
-import { SampleBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Checkbox } from '../../components/Checkbox';
@@ -30,7 +29,7 @@ export function LaminatesCard() {
 
   return (
     <Card
-      title="Sunmica (laminates)" aside={<SampleBadge />}
+      title="Sunmica (laminates)"
       description="Tick Pattern if it has a direction. It runs along the sheet length, and pieces are then not turned."
     >
       <DataTable caption="Sunmica" columns={columns(unit)}>

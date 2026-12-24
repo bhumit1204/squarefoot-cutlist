@@ -1,24 +1,24 @@
 import { defaultMaterials, pickMaterials, sameMaterials } from './jobMaterials';
-import { SAMPLE_IDS, SAMPLE_NOTE, sampleSettings } from './sampleSettings';
+import { START_IDS, startSettings } from './startSettings';
 import type { Order, Settings } from './types';
 
-/** The samples fill in any setting that was added to the app after the data was saved. */
+/** The starting values fill in any setting that was added to the app after the data was saved. */
 export function fillSettings(saved: Partial<Settings> | null | undefined): Settings {
-  if (!saved || !Array.isArray(saved.materials)) return sampleSettings;
-  const company = { ...sampleSettings.company, ...saved.company };
-  // Earlier versions had this note in place of a demo address and GSTIN.
-  if (company.address === SAMPLE_NOTE) company.address = sampleSettings.company.address;
-  if (company.gstin === SAMPLE_NOTE) company.gstin = sampleSettings.company.gstin;
+  if (!saved || !Array.isArray(saved.materials)) return startSettings;
+  const company = { ...startSettings.company, ...saved.company };
+  // The demo had these in place of an address and GSTIN.
+  if (/^(demo|sample)/i.test(company.address)) company.address = '';
+  if (/^(demo|sample)/i.test(company.gstin)) company.gstin = '';
   return {
-    ...sampleSettings,
+    ...startSettings,
     ...saved,
-    rules: { ...sampleSettings.rules, ...saved.rules },
-    sizePresets: { ...sampleSettings.sizePresets, ...saved.sizePresets },
+    rules: { ...startSettings.rules, ...saved.rules },
+    sizePresets: { ...startSettings.sizePresets, ...saved.sizePresets },
     // Colours, sunmica and sliding doors came later.
-    edgeBands: (saved.edgeBands ?? sampleSettings.edgeBands).map((band) => ({ ...band, colour: band.colour ?? '' })),
+    edgeBands: (saved.edgeBands ?? startSettings.edgeBands).map((band) => ({ ...band, colour: band.colour ?? '' })),
     hardware: saved.laminates || !saved.hardware
-      ? (saved.hardware ?? sampleSettings.hardware)
-      : [...saved.hardware, ...sampleSettings.hardware.filter((h) => h.id === SAMPLE_IDS.sliding)],
+      ? (saved.hardware ?? startSettings.hardware)
+      : [...saved.hardware, ...startSettings.hardware.filter((h) => h.id === START_IDS.sliding)],
     company,
   };
 }

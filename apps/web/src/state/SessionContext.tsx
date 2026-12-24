@@ -1,4 +1,4 @@
-import { can, type Order, type Right, type SessionInfo, type StartData, type User } from '@squarefoot/core';
+import { can, JOB_RIGHTS, type Order, type Right, type SessionInfo, type StartData, type User } from '@squarefoot/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { LoginPage } from '../pages/login/LoginPage';
@@ -35,6 +35,8 @@ type State =
 
 async function loadStart(): Promise<StartState> {
   const start = await api<StartData>('GET', '/start');
+  // Those who only record payments see the names of jobs, but can't open them.
+  if (!can(start.user, ...JOB_RIGHTS)) return { ...start, job: null };
   const { jobId } = loadScreen();
   const id = start.jobs.find((j) => j.id === jobId)?.id ?? start.jobs[0]?.id;
   return { ...start, job: id ? await api<OpenJob>('GET', `/jobs/${id}`) : null };

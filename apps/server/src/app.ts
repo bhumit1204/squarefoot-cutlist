@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   can, indianDate, JOB_RIGHTS, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type Right,
-  type SessionInfo, type Settings, type StartData, type User,
+  startSettings, type SessionInfo, type Settings, type StartData, type User,
 } from '@squarefoot/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -10,13 +10,18 @@ import { createMiddleware } from 'hono/factory';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { makeBackup } from './backup';
 import type { Db } from './db';
+import { filesState, storeBills } from './billFiles';
+import { billPdf } from './billPdf';
 import { cancelBill, issueDocument, listDocuments, readDocument } from './documents';
 import { checkPassword, hashPassword, hashToken, MIN_PASSWORD, newToken } from './passwords';
+import { addPayment, cancelPayment, listPayments, paidFor, readPayment } from './payments';
+import type { FileStore } from './files';
 import { Problem } from './problem';
+import { readReport } from './reports';
+import { addOffcut, changeStock, listMoves, markAsCut, readCut, readStock, removeOffcut, undoCut } from './stock';
 import {
-  addUser, changeUser, customersFor, deleteCatalogueItem, deleteCustomer, fillDb, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
+  addUser, changeUser, customersFor, deleteCatalogueItem, deleteCustomer, deleteUser, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
   listUsers, orderFor, readJob, readSettings, saveCatalogueItem, saveCustomer, saveJob, saveSettings, settingsFor, withRates,
-  type ImportData,
 } from './store';
 
 const COOKIE = 'squarefoot';
@@ -34,11 +39,13 @@ export interface AppOptions {
   addressOf: (c: Context) => string;
   /** On the internet, the login only goes over HTTPS. */
   secure: boolean;
+  /** Where the PDFs of bills go. null or left out if nowhere. */
+  files?: FileStore | null;
 }
 
 type Env = { Variables: { user: User } };
 
-export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
+export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: AppOptions) {
   const app = new Hono<Env>();
   /** Checked when the login name doesn't exist, so that it takes just as long. */
   const nobody = hashPassword(randomUUID());
@@ -106,12 +113,12 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
 
   app.post('/api/setup', async (c) => {
     if (!isLocal(c)) throw new Problem(403, 'Do this on the computer that runs the app');
-    const input = await c.req.json<{ name: unknown; username: unknown; password: unknown; data?: ImportData }>();
+    const input = await c.req.json<{ name: unknown; username: unknown; password: unknown }>();
     const password = await hashPassword(checkNew(input.password));
     const owner = await db.transaction(async (tx) => {
       if (await hasUsers(tx)) throw new Problem(400, 'The owner already exists. Log in instead.');
       const user = await addUser(tx, { ...input, role: 'owner' }, password);
-      await fillDb(tx, user, input.data);
+      await saveSettings(tx, startSettings, 0);
       return user;
     });
     await logIn(c, owner);
@@ -159,7 +166,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
       user, settings: await settingsFor(db, user, settings), settingsVersion: version,
       // Only what their work needs
       customers: can(user, ...JOB_RIGHTS) ? customersFor(user, customers) : [],
-      jobs: can(user, ...JOB_RIGHTS) ? jobs : [],
+      jobs: can(user, ...JOB_RIGHTS, 'payments') ? jobs : [],
       catalogue: can(user, 'jobs', 'products') ? catalogue : [],
     } satisfies StartData);
   });
@@ -206,18 +213,61 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     const input = await c.req.json<{ order: Order; perMaterial: MaterialUsage[]; pricing: PricingMode; stateCode: string }>();
     if (!isOrder(input.order) || !Array.isArray(input.perMaterial)) throw new Problem(400, 'The job isn’t complete');
     const order = await withRates(db, c.get('user'), input.order, (await readJob(db, input.order.id))?.order);
-    const { amounts, noRate } = priceJob(
+    const { amounts, noRate, noPrice } = priceJob(
       order, { sheets: [], unplaced: [], perMaterial: input.perMaterial }, { stateCode: input.stateCode }, input.pricing,
     );
-    return c.json({ amounts, noRate });
+    return c.json({ amounts, noRate, noPrice });
   });
 
   app.get('/api/documents', async (c) => c.json(await listDocuments(db, c.get('user'))));
   app.get('/api/documents/:id', async (c) => c.json(await readDocument(db, c.get('user'), c.req.param('id'))));
-  app.post('/api/documents', async (c) => c.json(await issueDocument(db, c.get('user'), await c.req.json(), new Date())));
+  app.get('/api/documents/:id/pdf', async (c) => {
+    const saved = await readDocument(db, c.get('user'), c.req.param('id'));
+    const file = await billPdf(saved);
+    c.header('Content-Type', 'application/pdf');
+    c.header('Content-Disposition', `attachment; filename="${saved.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf"`);
+    return c.body(file as Uint8Array<ArrayBuffer>);
+  });
+  app.post('/api/documents', async (c) => {
+    const saved = await issueDocument(db, c.get('user'), await c.req.json(), new Date());
+    if (saved.kind === 'bill') await storeBills(db, files, 1);
+    return c.json(saved);
+  });
   app.post('/api/documents/:id/cancel', needs('cancelBills'), async (c) => {
     const { reason } = await c.req.json<{ reason: unknown }>();
-    return c.json(await cancelBill(db, c.get('user'), c.req.param('id'), reason, new Date()));
+    const cancelled = await cancelBill(db, c.get('user'), c.req.param('id'), reason, new Date());
+    await storeBills(db, files, 1);
+    return c.json(cancelled);
+  });
+
+  // Advances are taken off when a bill is made.
+  app.get('/api/jobs/:id/paid', needs('bills', 'payments'), async (c) => c.json({ paid: await paidFor(db, c.req.param('id')) }));
+  app.get('/api/payments', needs('payments'), async (c) => c.json(await listPayments(db)));
+  app.get('/api/payments/:id', needs('payments'), async (c) => c.json(await readPayment(db, c.req.param('id'))));
+  app.post('/api/payments', needs('payments'), async (c) => c.json(await addPayment(db, c.get('user'), await c.req.json(), new Date())));
+
+  app.get('/api/stock', needs('stock', 'cutting'), async (c) => c.json(await readStock(db)));
+  app.get('/api/stock/moves', needs('stock'), async (c) => c.json(await listMoves(db)));
+  app.post('/api/stock/moves', needs('stock'), async (c) => {
+    await changeStock(db, c.get('user'), await c.req.json());
+    return c.json({ ok: true });
+  });
+  app.post('/api/stock/offcuts', needs('stock'), async (c) => {
+    await addOffcut(db, c.get('user'), await c.req.json());
+    return c.json({ ok: true });
+  });
+  app.delete('/api/stock/offcuts/:id', needs('stock'), async (c) => {
+    await removeOffcut(db, c.get('user'), c.req.param('id'));
+    return c.json({ ok: true });
+  });
+  app.get('/api/jobs/:id/cut', needs('cutting'), async (c) => c.json({ cut: await readCut(db, c.req.param('id')) }));
+  app.post('/api/jobs/:id/cut', needs('cutting'), async (c) => {
+    const { version } = await c.req.json<{ version: number }>();
+    return c.json({ cut: await markAsCut(db, c.get('user'), c.req.param('id'), version) });
+  });
+  app.delete('/api/jobs/:id/cut', needs('cutting'), async (c) => {
+    await undoCut(db, c.get('user'), c.req.param('id'));
+    return c.json({ ok: true });
   });
 
   // Only for the owner
@@ -226,7 +276,21 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     if (c.get('user').role !== 'owner') throw new Problem(403, 'Only the owner can do this');
     await next();
   };
-  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup']) app.use(path, ownerOnly);
+  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files']) app.use(path, ownerOnly);
+
+  app.get('/api/reports', async (c) => c.json(await readReport(db, c.get('user'), c.req.query('from'), c.req.query('to'))));
+  app.get('/api/files', async (c) => c.json(await filesState(db, files)));
+  app.post('/api/files', async (c) => {
+    const { error } = await storeBills(db, files);
+    if (error) throw new Problem(502, `The PDFs could not be stored: ${error}`);
+    return c.json(await filesState(db, files));
+  });
+
+  // Not by whoever took the money, so that cash can't disappear.
+  app.post('/api/payments/:id/cancel', async (c) => {
+    const { reason } = await c.req.json<{ reason: unknown }>();
+    return c.json(await cancelPayment(db, c.get('user'), c.req.param('id'), reason, new Date()));
+  });
 
   app.put('/api/settings', async (c) => {
     const { settings, version } = await c.req.json<{ settings: Settings; version: number }>();
@@ -245,6 +309,13 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     // The owner's own new password shouldn't log them out.
     if (hash && user.id === c.get('user').id) await logIn(c, user);
     return c.json(user);
+  });
+
+  app.delete('/api/users/:id', async (c) => {
+    // So there is always an owner left.
+    if (c.req.param('id') === c.get('user').id) throw new Problem(400, 'You can’t delete yourself');
+    await deleteUser(db, c.req.param('id'));
+    return c.json({ ok: true });
   });
 
   app.put('/api/catalogue/:id', async (c) => {

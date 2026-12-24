@@ -1,0 +1,29 @@
+/* Half a page is enough for a receipt. */
+.receipt {
+  min-height: 148mm;
+}
+
+.receipt__amount {
+  padding: var(--space-4);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-card);
+  print-color-adjust: exact;
+}
+
+.receipt__figure {
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+}
+
+@media (max-width: 600px) {
+  .receipt {
+    min-height: 0;
+  }
+}
+
+@media print {
+  .receipt {
+    min-height: 130mm;
+  }
+}

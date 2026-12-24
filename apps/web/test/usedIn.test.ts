@@ -1,4 +1,7 @@
-import { optimize, orderToCut, sampleOrder } from '@squarefoot/core';
+import {
+  optimize, orderToCut,
+} from '@squarefoot/core';
+import { sampleOrder } from '@squarefoot/core/samples';
 import { expect, test } from 'vitest';
 import { sheetKey, whereUsed } from '../src/pages/sheets/usedIn';
 

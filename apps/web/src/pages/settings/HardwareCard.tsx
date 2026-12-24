@@ -1,5 +1,4 @@
 import type { HardwareItem, HardwareKind } from '@squarefoot/core';
-import { SampleBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
@@ -49,7 +48,6 @@ export function HardwareCard() {
     <Card
       title="Hardware"
       description="The products add hinges, handles, hanging rods, drawer channels and sliding door fittings by themselves. Other items are added to a job by hand."
-      aside={<SampleBadge />}
     >
       <DataTable caption="Hardware" columns={COLUMNS}>
         {hardware.map((h) => (

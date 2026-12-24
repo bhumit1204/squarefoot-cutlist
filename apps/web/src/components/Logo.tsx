@@ -1,15 +1,21 @@
+import { LOGO } from '@squarefoot/core';
 import './Logo.css';
 
-/**
- * Text logo, used in the sidebar and on printouts.
- * To use an image, replace the contents of the span with
- * <img className="logo__image" src="/logo.svg" alt="SquareFoot Innovations" />
- * and put logo.svg in apps/web/public.
- */
-export function Logo() {
+const SIZES = {
+  /** With the tagline, for documents and the login. */
+  full: `0 0 ${LOGO.width} ${LOGO.fullHeight}`,
+  name: `0 0 ${LOGO.width} ${LOGO.height}`,
+  /** Only the square, for small places. */
+  mark: `0 0 ${LOGO.markWidth} ${LOGO.height}`,
+};
+
+/** The logo in the colour of the text around it. Its place sets how large it is. */
+export function Logo({ kind }: { kind: keyof typeof SIZES }) {
   return (
-    <span className="logo">
-      <span className="logo__name">SquareFoot</span> <span className="logo__suffix">Innovations</span>
-    </span>
+    <svg className={`logo logo--${kind}`} viewBox={SIZES[kind]} fillRule="evenodd" role="img" aria-label="SquareFoot Innovations">
+      <path d={LOGO.mark} />
+      {kind !== 'mark' && <path d={LOGO.name} />}
+      {kind === 'full' && <path d={LOGO.tagline} />}
+    </svg>
   );
 }

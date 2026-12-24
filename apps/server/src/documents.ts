@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
-  can, financialYear, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobProblem, nextNumber, optimize, orderProblems,
+  can, companyProblems, financialYear, formatNumber, gstinProblem, hideRates, indianDate, jobProblem, netPaid, nextNumber, optimize, orderProblems,
   orderToCut, priceJob, type DocumentCustomer, type DocumentKind, type DocumentSummary, type Order, type PricingMode,
   type SavedDocument, type User,
 } from '@squarefoot/core';
 import type { Db, Row } from './db';
 import { Problem } from './problem';
+import { listPayments, paidFor } from './payments';
 import { findCustomer, readJob, readSettings } from './store';
 
 const toSummary = (row: Row): DocumentSummary => ({
@@ -20,18 +21,27 @@ const toSummary = (row: Row): DocumentSummary => ({
 const SUMMARY = `id, kind, number, revision, demo, date, "jobId", "jobNumber", "customerName", "customerPhone", total, "createdBy", "createdAt",
   "cancelledAt", "cancelledBy", "cancelReason"`;
 
-const canSee = (user: User, kind: DocumentKind) => (kind === 'bill' ? can(user, 'bills', 'cancelBills') : can(user, 'quotations'));
+const canSee = (user: User, kind: DocumentKind) => (kind === 'bill' ? can(user, 'bills', 'cancelBills', 'payments') : can(user, 'quotations'));
 
-export const listDocuments = async (db: Db, user: User): Promise<DocumentSummary[]> =>
-  (await db.query(`SELECT ${SUMMARY} FROM squarefoot.documents ORDER BY seq DESC`)).map(toSummary).filter((d) => canSee(user, d.kind));
+export const listDocuments = async (db: Db, user: User): Promise<DocumentSummary[]> => {
+  const [rows, payments] = await Promise.all([
+    db.query(`SELECT ${SUMMARY} FROM squarefoot.documents ORDER BY seq DESC`), canSee(user, 'bill') ? listPayments(db) : [],
+  ]);
+  const paid = new Map<string, number>();
+  for (const payment of payments) paid.set(payment.jobId, (paid.get(payment.jobId) ?? 0) + netPaid([payment]));
+  return rows.map(toSummary).filter((d) => canSee(user, d.kind))
+    .map((d) => (d.kind === 'bill' && !d.cancelled && !d.demo ? { ...d, paid: paid.get(d.jobId) ?? 0 } : d));
+}
 
 export async function readDocument(db: Db, user: User, id: string): Promise<SavedDocument> {
   const [row] = await db.query('SELECT * FROM squarefoot.documents WHERE id = $1', [id]);
   if (!row) throw new Problem(404, 'This document doesn’t exist');
   if (!canSee(user, row.kind as DocumentKind)) throw new Problem(403, 'You don’t have the right to open this');
+  const summary = toSummary(row);
   return {
-    ...toSummary(row),
-    ...(JSON.parse(row.data as string) as Pick<SavedDocument, 'pricing' | 'order' | 'customer' | 'amounts'>),
+    ...summary,
+    ...(summary.kind === 'bill' && !summary.cancelled && !summary.demo && { paid: await paidFor(db, summary.jobId) }),
+    ...(JSON.parse(row.data as string) as Pick<SavedDocument, 'pricing' | 'order' | 'customer' | 'amounts' | 'advance'>),
     ...(user.role === 'owner' && { cost: Number(row.cost) }),
   };
 }
@@ -63,7 +73,7 @@ async function issueIn(
   if (kind === 'bill') {
     if (!customer.stateCode) throw new Problem(400, 'Enter the customer’s state first');
     if (customer.gstin && gstinProblem(customer.gstin, customer.stateCode)) throw new Problem(400, 'Check the customer’s GSTIN');
-    const missing = company.demo ? [] : goLiveProblems(company);
+    const missing = companyProblems(company);
     if (missing.length > 0) throw new Problem(400, `My company isn’t complete. ${missing.join('. ')}`);
   }
   const problems = orderProblems(saved);
@@ -77,30 +87,29 @@ async function issueIn(
 
   const { name, phone, address, stateCode, gstin } = customer;
   const shownCustomer: DocumentCustomer = { name, phone, address, stateCode, ...(gstin && { gstin }) };
+  const advance = kind === 'bill' ? await paidFor(db, jobId) : 0;
   const data = JSON.stringify({
-    pricing, amounts, customer: shownCustomer,
+    pricing, amounts, ...(advance > 0 && { advance }), customer: shownCustomer,
     order: { number: order.number, products: order.products, settingsSnapshot: hideRates(order.settingsSnapshot, '') },
   });
 
   const [earlier] = await db.query(
-    'SELECT * FROM squarefoot.documents WHERE "jobId" = $1 AND kind = $2 AND "cancelledAt" IS NULL ORDER BY seq DESC LIMIT 1', [jobId, kind],
+    'SELECT * FROM squarefoot.documents WHERE "jobId" = $1 AND kind = $2 AND "cancelledAt" IS NULL AND NOT demo ORDER BY seq DESC LIMIT 1', [jobId, kind],
   );
-  if (kind === 'bill' && earlier && earlier.demo === company.demo) {
+  if (kind === 'bill' && earlier) {
     throw new Problem(400, `This job already has bill ${earlier.number}. Cancel it first to make a new one.`, 'hasBill');
   }
   const date = indianDate(time);
-  const { demo } = company;
   // A changed quotation is a new revision of the same number.
-  const same = kind === 'quotation' && earlier?.demo === demo ? earlier : undefined;
+  const same = kind === 'quotation' ? earlier : undefined;
   if (same?.data === data) return readDocument(db, user, same.id as string);
 
   const year = same ? (same.year as string) : financialYear(date);
   const [used] = await db.query<{ last: number }>(
-    'SELECT coalesce(max(sequence), 0) AS last FROM squarefoot.documents WHERE kind = $1 AND demo = $2 AND year = $3', [kind, demo, year],
+    'SELECT coalesce(max(sequence), 0) AS last FROM squarefoot.documents WHERE kind = $1 AND NOT demo AND year = $2', [kind, year],
   );
-  const isRealBill = kind === 'bill' && !demo;
-  const sequence = same ? (same.sequence as number) : nextNumber(used!.last, year, isRealBill ? company.billStart : { year: '', number: 1 });
-  const prefix = (demo ? 'DEMO-' : '') + (kind === 'bill' ? company.billPrefix : company.quotationPrefix);
+  const sequence = same ? (same.sequence as number) : nextNumber(used!.last, year, kind === 'bill' ? company.billStart : { year: '', number: 1 });
+  const prefix = kind === 'bill' ? company.billPrefix : company.quotationPrefix;
   const number = same ? (same.number as string) : formatNumber(prefix, year, sequence);
   const id = randomUUID();
   await db.query(
@@ -108,7 +117,7 @@ async function issueIn(
        "customerPhone", total, cost, data, "createdBy", "createdAt")
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
     [
-      id, kind, number, same ? (same.revision as number) + 1 : 1, demo, year, sequence, date, jobId, order.number, name, phone,
+      id, kind, number, same ? (same.revision as number) + 1 : 1, false, year, sequence, date, jobId, order.number, name, phone,
       amounts!.total, cost.cost, data, user.name, time.toISOString(),
     ],
   );
@@ -122,7 +131,7 @@ export async function cancelBill(db: Db, user: User, id: string, reason: unknown
     if (document.kind !== 'bill') throw new Problem(400, 'Only a bill can be cancelled');
     if (document.cancelled) throw new Problem(400, 'This bill is already cancelled');
     await tx.query(
-      'UPDATE squarefoot.documents SET "cancelledAt" = $1, "cancelledBy" = $2, "cancelReason" = $3 WHERE id = $4',
+      'UPDATE squarefoot.documents SET "cancelledAt" = $1, "cancelledBy" = $2, "cancelReason" = $3, "storedAt" = NULL WHERE id = $4',
       [time.toISOString(), user.name, reason.trim(), id],
     );
     return readDocument(tx, user, id);

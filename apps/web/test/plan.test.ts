@@ -1,4 +1,7 @@
-import { addDivider, sampleOrder, sampleSettings, toCustom } from '@squarefoot/core';
+import {
+  addDivider, toCustom,
+} from '@squarefoot/core';
+import { sampleOrder, sampleSettings } from '@squarefoot/core/samples';
 import { expect, test } from 'vitest';
 import { nearest, planOf, snap } from '../src/pages/job/builder/plan';
 

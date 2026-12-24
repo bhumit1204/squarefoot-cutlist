@@ -89,6 +89,6 @@
   background: var(--color-sidebar-active);
 }
 
-.style-guide__swatch--sidebar-brand {
-  background: var(--color-sidebar-brand);
+.style-guide__swatch--brand {
+  background: var(--color-brand);
 }

@@ -2,7 +2,7 @@ import type { BaseRecord } from '@squarefoot/core';
 
 /**
  * A random UUID (version 4). crypto.randomUUID would be shorter, but browsers block it on
- * plain http, such as when a tablet opens the demo from a laptop on the same Wi-Fi.
+ * plain http, such as when a tablet opens the app from a laptop on the same Wi-Fi.
  */
 function uuid(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

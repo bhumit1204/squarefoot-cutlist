@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, buildPanels, cutSize, optimize, sampleSettings, sheetUsage,
-  type GrainDirection, type OptimizeResult, type Panel, type Settings, type SheetRect,
+  buildPanels, cutSize, fittingOffcuts, optimize, sheetUsage, type GrainDirection, type OptimizeResult, type Panel, type Settings, type SheetRect,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 import { kitchen, recordFactory, tvUnit, wardrobe, withRules } from './helpers';
 
 const newRecord = recordFactory();
@@ -222,6 +222,48 @@ describe('whole jobs', () => {
         panel(random(50, 2450), random(50, 1230), random(1, 4), grains[random(0, 2)],
           random(0, 1) ? SAMPLE_IDS.ply18 : SAMPLE_IDS.mdf18));
       expectValid(panels, settings, optimize(panels, settings));
+    }
+  });
+});
+
+describe('leftovers from stock', () => {
+  const offcut = (length: number, width: number, materialId: string = SAMPLE_IDS.ply18, id = `${length}x${width}`) => ({ id, materialId, length, width });
+
+  it('are filled before a new sheet, up to their very edges', () => {
+    const { sheets, perMaterial } = optimize([panel(1000, 500), panel(600, 500, 2)], sampleSettings, [offcut(1000, 500)]);
+    expect(sheets.map((s) => [s.sheetNumber, s.stockOffcut?.id, s.placements.length])).toEqual([[1, undefined, 2], [2, '1000x500', 1]]);
+    // Only whole sheets are counted.
+    expect(perMaterial[0]!.sheets).toBe(1);
+  });
+
+  it('can make a new sheet unnecessary', () => {
+    const { sheets, perMaterial } = optimize([panel(600, 500, 2)], sampleSettings, [offcut(1300, 520)]);
+    expect(perMaterial[0]!.sheets).toBe(0);
+    expect(sheets).toHaveLength(1);
+    expect(perMaterial[0]!.utilisation).toBe(Math.round((2 * 600 * 500 * 10_000) / (1300 * 520)));
+  });
+
+  it('are left alone if nothing fits, the grain is wrong or the material is another', () => {
+    const wrong = [offcut(400, 400), offcut(500, 1000), offcut(1000, 500, SAMPLE_IDS.backPly6)];
+    const panels = [panel(1000, 500)];
+    expect(optimize(panels, sampleSettings, wrong)).toEqual(optimize(panels, sampleSettings));
+    expect(fittingOffcuts(panels, sampleSettings, [...wrong, offcut(1000, 500)]).map((o) => o.id)).toEqual(['1000x500']);
+  });
+
+  it('keep every piece, once, and stay cuttable on a panel saw', () => {
+    const panels = [wardrobe, kitchen, tvUnit].flatMap((p) => buildPanels(p, sampleSettings, newRecord));
+    const count = (r: OptimizeResult) => {
+      const pieces: Record<string, number> = {};
+      for (const { panelId } of r.sheets.flatMap((s) => s.placements)) pieces[panelId] = (pieces[panelId] ?? 0) + 1;
+      return pieces;
+    };
+    const plain = optimize(panels, sampleSettings);
+    const result = optimize(panels, sampleSettings, [offcut(1500, 700), offcut(900, 610), offcut(2100, 400), offcut(800, 800, SAMPLE_IDS.laminatePly18)]);
+    expect(result.sheets.filter((s) => s.stockOffcut).length).toBeGreaterThan(1);
+    expect(count(result)).toEqual(count(plain));
+    for (const { placements, offcuts, stockOffcut } of result.sheets) {
+      expect(canBeSawn([...placements, ...offcuts], sampleSettings.rules.kerf)).toBe(true);
+      if (stockOffcut) expect(placements.every((p) => p.x + p.length <= stockOffcut.length && p.y + p.width <= stockOffcut.width)).toBe(true);
     }
   });
 });

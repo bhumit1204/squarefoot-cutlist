@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SAMPLE_IDS, buildHardware, buildPanels, doorsForWidth, hingesForDoor, sampleSettings, withWidth, type Product,
+  buildHardware, buildPanels, doorsForWidth, hingesForDoor, withWidth, type Product,
 } from '../src';
+import { SAMPLE_IDS, sampleSettings } from '../src/samples';
 import { kitchen, panelsByKey, recordFactory, table, tvUnit, wardrobe, withRules } from './helpers';
 
 // The expected sizes are worked out by hand from the formulas, not copied from the output.

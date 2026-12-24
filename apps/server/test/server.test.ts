@@ -1,18 +1,21 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  RIGHTS, sampleCustomers, sampleOrder, sampleSettings, saveProduct, type DocumentSummary, type JobSummary, type Order, type Right, type SavedDocument,
+  RIGHTS, saveProduct, startSettings, type DocumentSummary, type JobSummary, type Order, optimize, orderToCut, type JobCut, type Payment, type Report, type Right, type SavedDocument, type SavedPayment, type Stock,
   type StartData, type User,
 } from '@squarefoot/core';
-import { DatabaseSync } from 'node:sqlite';
+import { sampleCustomers, sampleOrder, sampleSettings } from '@squarefoot/core/samples';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../src/app';
+import { openFiles } from '../src/files';
 import { backUpDaily, makeBackup, readBackup, restore } from '../src/backup';
 import { connectPostgres, migrate, wrapPglite, type Db } from '../src/db';
 import { issueDocument } from '../src/documents';
-import { moveOldData } from '../src/oldData';
+import { listUsers, saveCustomer, saveJob, saveSettings } from '../src/store';
 
 const PASSWORD = 'correct horse';
 let db: Db;
@@ -29,7 +32,7 @@ function browser() {
     });
     const set = response.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0]!;
-    return { status: response.status, body: (await response.json()) as T, set };
+    return { status: response.status, body: (response.headers.get('content-type')?.includes('json') ? await response.json() : null) as T, set };
   };
 }
 type Browser = ReturnType<typeof browser>;
@@ -37,6 +40,11 @@ type Browser = ReturnType<typeof browser>;
 async function withOwner(): Promise<Browser> {
   const owner = browser();
   expect((await owner('POST', '/api/setup', { name: 'Owner', username: 'owner', password: PASSWORD })).status).toBe(200);
+  // Something to work with
+  await db.query('DELETE FROM squarefoot.settings');
+  await saveSettings(db, sampleSettings, 0);
+  for (const customer of sampleCustomers) await saveCustomer(db, customer);
+  await saveJob(db, (await listUsers(db))[0]!, sampleOrder, 0);
   return owner;
 }
 async function withStaff(owner: Browser, rights: readonly Right[] = RIGHTS, name = 'Ravi'): Promise<Browser> {
@@ -187,7 +195,7 @@ test('two new jobs with the same number both get one', async () => {
 test('a changed quotation is a new revision, an unchanged one is not', async () => {
   const owner = await withOwner();
   const first = (await issue(owner, 'quotation', 1)).body;
-  expect(first.number).toMatch(/^DEMO-QTN\/\d\d-\d\d\/0001$/);
+  expect(first.number).toMatch(/^QTN\/\d\d-\d\d\/0001$/);
   expect((await issue(owner, 'quotation', 1)).body.id).toBe(first.id);
   const { order } = await openJob(owner);
   const wider = saveProduct(order, { ...order.products[0]!, width: 1500 }, newRecord);
@@ -201,7 +209,7 @@ test('a changed quotation is a new revision, an unchanged one is not', async () 
 test('bills are locked, numbered without gaps, and can be cancelled', async () => {
   const owner = await withOwner();
   const bill = (await issue(owner, 'bill', 1)).body;
-  expect(bill.number).toMatch(/^DEMO-SFI\/\d\d-\d\d\/0001$/);
+  expect(bill.number).toMatch(/^SFI\/\d\d-\d\d\/0001$/);
   const again = await issue(owner, 'bill', 1);
   expect(again.status).toBe(400);
   expect(again.body.error).toMatch('already has bill');
@@ -221,17 +229,20 @@ test('bills are locked, numbered without gaps, and can be cancelled', async () =
   expect((await owner<DocumentSummary[]>('GET', '/api/documents')).body).toHaveLength(2);
 });
 
-test('real bills need a complete company, and start a series of their own', async () => {
+test('bills need a complete company, and go on from its last number until April', async () => {
   const owner = await withOwner();
-  await issue(owner, 'bill', 1);
   const user = (await owner<User[]>('GET', '/api/users')).body[0]!;
   const save = (company: object, version: number) =>
-    owner('PUT', '/api/settings', { settings: { ...sampleSettings, company: { ...sampleSettings.company, demo: false, ...company } }, version });
-  await save({}, 1);
+    owner('PUT', '/api/settings', { settings: { ...sampleSettings, company: { ...sampleSettings.company, ...company } }, version });
+  await save({ gstin: '' }, 1);
   expect((await issue(owner, 'bill', 1)).body.error).toMatch('GSTIN');
-  await save({ address: '1 Main Road', gstin: '27AAPFU0939F1ZV', hsn: '9403', billStart: { year: '26-27', number: 57 } }, 2);
+  await save({ billStart: { year: '26-27', number: 57 } }, 2);
   // By the date in India
   const make = (at: string) => issueDocument(db, user, { jobId: sampleOrder.id, version: 1, kind: 'bill', pricing: 'cost' }, new Date(at));
+  // One from the time of the demo doesn't count.
+  const trial = await make('2027-03-31T17:00:00Z');
+  await db.query(`UPDATE squarefoot.documents SET demo = true, number = 'DEMO-SFI/26-27/0057'`);
+  expect(trial.number).toBe('SFI/26-27/0057');
   const bill = await make('2027-03-31T18:00:00Z');
   expect([bill.number, bill.date, bill.demo]).toEqual(['SFI/26-27/0057', '2027-03-31', false]);
   await owner('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Test' });
@@ -253,17 +264,18 @@ test('the last owner cannot be removed, and someone who left is logged out', asy
   expect((await staff('POST', '/api/login', { username: 'ravi', password: PASSWORD })).status).toBe(401);
 });
 
-test('the jobs of a browser come along at the first start', async () => {
+test('a new business starts empty, and cannot quote or bill before Setup is done', async () => {
   const owner = browser();
-  const customer = { ...sampleCustomers[1]!, name: 'Mine' };
-  const jobs = [{ ...sampleOrder, number: 'A-7', customerId: customer.id }, { ...sampleOrder, ...newRecord(), number: 'A-6' }];
-  await owner('POST', '/api/setup', {
-    name: 'Owner', username: 'owner', password: PASSWORD, data: { settings: { ...sampleSettings, margin: 1500 }, customers: [customer], jobs },
-  });
+  await owner('POST', '/api/setup', { name: 'Owner', username: 'owner', password: PASSWORD });
   const start = (await owner<StartData>('GET', '/api/start')).body;
-  expect(start.settings.margin).toBe(1500);
-  expect(start.jobs.map((j) => j.number).sort()).toEqual(['A-6', 'A-7']);
-  expect(start.jobs.find((j) => j.number === 'A-7')!.customerName).toBe('Mine');
+  expect([start.customers, start.jobs, start.catalogue]).toEqual([[], [], []]);
+  expect(start.settings).toEqual(startSettings);
+
+  const customer = sampleCustomers[0]!;
+  await owner('PUT', `/api/customers/${customer.id}`, customer);
+  await owner('PUT', `/api/jobs/${sampleOrder.id}`, { order: { ...sampleOrder, settingsSnapshot: { ...sampleSettings, margin: 0, materials: sampleSettings.materials.map((m) => ({ ...m, pricePerSheet: 0 })) } }, version: 0 });
+  expect((await issue(owner, 'quotation', 1)).body.error).toMatch('enter a price in Setup for');
+  expect((await issue(owner, 'bill', 1)).body.error).toMatch('GSTIN');
 });
 
 test('many bills at the same moment each get their own number', async () => {
@@ -314,37 +326,6 @@ test('a backup can be put in a new database, and not in one that is used', async
   expect((await issue(again, 'bill', 1)).body.number).toMatch(/0002$/);
 });
 
-test('what was kept in SQLite is moved once', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'squarefoot-'));
-  try {
-    const old = new DatabaseSync(join(folder, 'squarefoot.db'));
-    old.exec(`
-      CREATE TABLE users (id TEXT, username TEXT, name TEXT, role TEXT, active INTEGER, password TEXT, createdAt TEXT, updatedAt TEXT);
-      CREATE TABLE settings (id INTEGER, version INTEGER, data TEXT);
-      CREATE TABLE secrets (name TEXT, value TEXT);
-      CREATE TABLE customers (id TEXT, data TEXT, updatedAt TEXT);
-      CREATE TABLE jobs (id TEXT, number TEXT, customerId TEXT, version INTEGER, data TEXT, products INTEGER, updatedAt TEXT, updatedBy TEXT);
-      CREATE TABLE documents (id TEXT, kind TEXT, number TEXT, revision INTEGER, demo INTEGER, year TEXT, sequence INTEGER, date TEXT,
-        jobId TEXT, jobNumber TEXT, customerName TEXT, customerPhone TEXT, total INTEGER, cost INTEGER, data TEXT, createdBy TEXT,
-        createdAt TEXT, cancelledAt TEXT, cancelledBy TEXT, cancelReason TEXT);
-      CREATE TABLE catalogue (id TEXT, code TEXT, data TEXT);
-      INSERT INTO users VALUES ('u1', 'asha', 'Asha', 'owner', 1, 'x:y', '', ''), ('u2', 'ravi', 'Ravi', 'staff', 0, 'x:y', '', '');
-      INSERT INTO secrets VALUES ('rates', 'abc');
-      INSERT INTO documents VALUES ('d1', 'bill', 'DEMO-SFI/26-27/0001', 1, 1, '26-27', 1, '2026-12-24', 'j', 'JOB-1', 'A', '', 4841800, 1,
-        '{}', 'Asha', '', NULL, NULL, NULL);
-    `);
-    old.close();
-    expect(await moveOldData(db, folder)).toBe(true);
-    expect(await db.query('SELECT username, active FROM squarefoot.users ORDER BY username'))
-      .toEqual([{ username: 'asha', active: true }, { username: 'ravi', active: false }]);
-    expect(await db.query('SELECT number, demo FROM squarefoot.documents')).toEqual([{ number: 'DEMO-SFI/26-27/0001', demo: true }]);
-    expect(readdirSync(folder)).toEqual(['squarefoot-old.db']);
-    expect(await moveOldData(db, folder)).toBe(false);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 test('staff get a user ID of their own, which only the owner can make', async () => {
   const owner = await withOwner();
   const add = (who: Browser, body: object) => who<User>('POST', '/api/users', { name: 'Ravi', role: 'staff', password: PASSWORD, ...body });
@@ -381,13 +362,29 @@ test('each right opens only its own part', async () => {
     ['DELETE', `/api/customers/${crypto.randomUUID()}`, undefined, ['jobs']],
     ['POST', '/api/price', price, ['quotations', 'bills']],
     ['GET', `/api/documents/${quotation.id}`, undefined, ['quotations']],
-    ['GET', `/api/documents/${bill.id}`, undefined, ['bills', 'cancelBills']],
+    ['GET', `/api/documents/${bill.id}`, undefined, ['bills', 'cancelBills', 'payments']],
+    ['GET', `/api/jobs/${sampleOrder.id}/paid`, undefined, ['bills', 'payments']],
+    ['GET', '/api/payments', undefined, ['payments']],
+    ['POST', '/api/payments', {}, ['payments']],
+    ['POST', '/api/payments/x/cancel', { reason: 'x' }, []],
+    ['GET', '/api/stock', undefined, ['stock', 'cutting']],
+    ['GET', '/api/stock/moves', undefined, ['stock']],
+    ['POST', '/api/stock/moves', {}, ['stock']],
+    ['POST', '/api/stock/offcuts', {}, ['stock']],
+    ['DELETE', '/api/stock/offcuts/x', undefined, ['stock']],
+    ['GET', `/api/jobs/${sampleOrder.id}/cut`, undefined, ['cutting']],
+    ['POST', `/api/jobs/${sampleOrder.id}/cut`, { version: 99 }, ['cutting']],
+    ['DELETE', `/api/jobs/${sampleOrder.id}/cut`, undefined, ['cutting']],
     ['POST', '/api/documents', { jobId: sampleOrder.id, version: 99, kind: 'quotation', pricing: 'cost' }, ['quotations']],
     ['POST', '/api/documents', { jobId: sampleOrder.id, version: 99, kind: 'bill', pricing: 'cost' }, ['bills']],
     ['POST', `/api/documents/${bill.id}/cancel`, { reason: '' }, ['cancelBills']],
     ['PUT', '/api/settings', { settings: sampleSettings, version: 1 }, []],
     ['PUT', `/api/catalogue/${crypto.randomUUID()}`, {}, []],
     ['GET', '/api/backup', undefined, []],
+    ['GET', '/api/reports?from=2026-01-01&to=2026-12-31', undefined, []],
+    ['GET', '/api/files', undefined, []],
+    ['POST', '/api/files', {}, []],
+    ['GET', `/api/documents/${bill.id}/pdf`, undefined, ['bills', 'cancelBills', 'payments']],
   ];
   for (const right of RIGHTS) {
     const staff = await withStaff(owner, [right], right);
@@ -396,7 +393,7 @@ test('each right opens only its own part', async () => {
       expect(status === 403, `${right}: ${method} ${path}`).toBe(!allowed.includes(right));
     }
     const kinds = (await staff<DocumentSummary[]>('GET', '/api/documents')).body.map((d) => d.kind);
-    expect(kinds, right).toEqual({ quotations: ['quotation'], bills: ['bill'], cancelBills: ['bill'] }[right as string] ?? []);
+    expect(kinds, right).toEqual({ quotations: ['quotation'], bills: ['bill'], cancelBills: ['bill'], payments: ['bill'] }[right as string] ?? []);
   }
 });
 
@@ -421,7 +418,7 @@ test('someone who only cuts changes the cut list and nothing else, and sees no p
   expect((await cutter('PUT', `/api/jobs/${order.id}`, { order: changed, version })).status).toBe(200);
   const { order: after } = await openJob(owner);
   expect(after.sizeAdjustments).toEqual(changed.sizeAdjustments);
-  expect({ ...after, sizeAdjustments: [], updatedAt: '' }).toEqual({ ...priced, sizeAdjustments: [], updatedAt: '' });
+  expect({ ...after, stockOffcuts: undefined, sizeAdjustments: [], updatedAt: '' }).toEqual({ ...priced, sizeAdjustments: [], updatedAt: '' });
   const job = { ...sampleOrder, ...newRecord() };
   expect((await cutter('PUT', `/api/jobs/${job.id}`, { order: job, version: 0 })).status).toBe(403);
 });
@@ -436,6 +433,8 @@ test('a right that is taken away stops working at once', async () => {
   expect((await staff<StartData>('GET', '/api/start')).body.user.rights).toEqual(['quotations']);
 });
 
+const OLD_RIGHTS = ['jobs', 'cutting', 'quotations', 'bills', 'cancelBills', 'products'];
+
 test('staff from before there were rights keep what they could do', async () => {
   const owner = await withOwner();
   await withStaff(owner, ['jobs']);
@@ -444,16 +443,242 @@ test('staff from before there were rights keep what they could do', async () => 
   await restore(db, { ...tables, users: tables.users!.map(({ rights: _, ...user }) => user) });
   const again = browser();
   await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
-  expect((await again<User[]>('GET', '/api/users')).body.map((u) => u.rights)).toEqual([[...RIGHTS], [...RIGHTS]]);
+  expect((await again<User[]>('GET', '/api/users')).body.sort((a, b) => a.role.localeCompare(b.role)).map((u) => u.rights)).toEqual([[...RIGHTS], OLD_RIGHTS]);
 });
 
 test('a database from before there were rights is brought up to date', async () => {
   const owner = await withOwner();
   await withStaff(owner, ['jobs']);
   await db.query('ALTER TABLE squarefoot.users DROP COLUMN rights');
-  await db.query('DELETE FROM squarefoot.migrations WHERE id = 2');
+  await db.query('DROP TABLE squarefoot.payments, squarefoot."stockMoves", squarefoot.offcuts, squarefoot.cuts');
+  await db.query('ALTER TABLE squarefoot.documents DROP COLUMN "storedAt"');
+  await db.query('DELETE FROM squarefoot.migrations WHERE id >= 2');
   await migrate(db);
-  expect((await owner<User[]>('GET', '/api/users')).body.map((u) => u.rights)).toEqual([[...RIGHTS], [...RIGHTS]]);
+  expect((await owner<User[]>('GET', '/api/users')).body.sort((a, b) => a.role.localeCompare(b.role)).map((u) => u.rights)).toEqual([[...RIGHTS], OLD_RIGHTS]);
+});
+
+test('the owner can delete someone, whose name stays on their bills', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner);
+  const bill = (await issue(staff, 'bill', 1)).body;
+  const users = (await owner<User[]>('GET', '/api/users')).body;
+  const [me, ravi] = [users.find((u) => u.role === 'owner')!, users.find((u) => u.name === 'Ravi')!];
+  expect((await staff('DELETE', `/api/users/${me.id}`)).status).toBe(403);
+  expect((await owner('DELETE', `/api/users/${me.id}`)).status).toBe(400);
+  expect((await owner('DELETE', `/api/users/${ravi.id}`)).status).toBe(200);
+  expect((await staff('GET', '/api/start')).status).toBe(401);
+  expect((await browser()('POST', '/api/login', { username: ravi.username, password: PASSWORD })).status).toBe(401);
+  expect((await owner<User[]>('GET', '/api/users')).body.map((u) => u.id)).toEqual([me.id]);
+  expect((await owner<SavedDocument>('GET', `/api/documents/${bill.id}`)).body.createdBy).toBe('Ravi');
+});
+
+const pay = (who: Browser, changes: object = {}) => who<SavedPayment & { error?: string }>('POST', '/api/payments', {
+  id: crypto.randomUUID(), jobId: sampleOrder.id, kind: 'received', amount: 10_000_00, method: 'upi', date: '2026-01-05', note: '', ...changes,
+});
+const billsOf = async (who: Browser) => (await who<DocumentSummary[]>('GET', '/api/documents')).body;
+
+test('an advance is taken off the bill, and the rest can be paid, but not more', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner, ['payments']);
+  const advance = (await pay(staff)).body;
+  expect(advance).toMatchObject({ amount: 10_000_00, billNumber: null, createdBy: 'Ravi', customerName: sampleCustomers[0]!.name });
+  expect(advance.number).toMatch(/^REC\/\d\d-\d\d\/0001$/);
+
+  const bill = (await issue(owner, 'bill', 1)).body;
+  expect([bill.advance, bill.paid, bill.amounts.total]).toEqual([10_000_00, 10_000_00, 48_418_00]);
+  expect((await pay(staff, { amount: 38_418_01 })).body.error).toMatch('Only ₹38,418 is still to be paid');
+  const rest = (await pay(staff, { amount: 38_418_00, method: 'cheque', note: ' 004512 ' })).body;
+  expect([rest.billNumber, rest.note]).toEqual([bill.number, '004512']);
+  expect((await billsOf(staff))[0]).toMatchObject({ paid: 48_418_00 });
+  expect((await pay(staff, { amount: 1 })).body.error).toMatch('already paid');
+  // The printed bill stays as it was made.
+  expect((await owner<SavedDocument>('GET', `/api/documents/${bill.id}`)).body.advance).toBe(10_000_00);
+
+  // Cancelling the bill keeps the money on the job, for its next bill.
+  await owner('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Wrong size' });
+  expect((await issue(owner, 'bill', 1)).body.advance).toBe(48_418_00);
+});
+
+test('wrong payments are refused, and sending one twice makes one', async () => {
+  const owner = await withOwner();
+  for (const wrong of [{ amount: 0 }, { amount: -5 }, { amount: 1.5 }, { amount: '100' }, { method: 'card' }, { date: '2099-01-01' }, { date: '2026-13-01' }, { kind: 'x' }, { jobId: crypto.randomUUID() }, { note: 'x'.repeat(201) }]) {
+    expect((await pay(owner, wrong)).status, JSON.stringify(wrong)).toBeGreaterThanOrEqual(400);
+  }
+  const id = crypto.randomUUID();
+  const both = await Promise.all([pay(owner, { id }), pay(owner, { id })]);
+  expect(both.map((b) => b.body.number)).toEqual([both[0]!.body.number, both[0]!.body.number]);
+  expect((await owner<Payment[]>('GET', '/api/payments')).body).toHaveLength(1);
+  // Two different ones at the same moment can't pay a bill twice.
+  await issue(owner, 'bill', 1);
+  const rest = await Promise.all([pay(owner, { amount: 38_418_00 }), pay(owner, { amount: 38_418_00 })]);
+  expect(rest.map((r) => r.status).sort()).toEqual([200, 400]);
+});
+
+test('money can be returned, and only the owner cancels a payment', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner, ['payments']);
+  const first = (await pay(staff)).body;
+  expect((await pay(staff, { kind: 'returned', amount: 10_000_01 })).body.error).toMatch('Only ₹10,000 was received');
+  const back = (await pay(staff, { kind: 'returned', amount: 4_000_00 })).body;
+  expect(back.number).toMatch(/^RET\/.*0001$/);
+  const cancel = (who: Browser, id: string, reason = 'Typed twice') => who<{ error?: string }>('POST', `/api/payments/${id}/cancel`, { reason });
+  expect((await cancel(staff, back.id)).status).toBe(403);
+  expect((await cancel(owner, first.id)).body.error).toMatch('was returned');
+  expect((await cancel(owner, back.id, '')).status).toBe(400);
+  await cancel(owner, back.id);
+  await cancel(owner, first.id);
+  expect((await cancel(owner, first.id)).status).toBe(400);
+  expect((await staff('GET', `/api/jobs/${sampleOrder.id}/paid`)).body).toEqual({ paid: 0 });
+  // It stays in the list, and its number isn't used again.
+  expect((await pay(staff)).body.number).toMatch(/0002$/);
+  expect((await staff<Payment[]>('GET', '/api/payments')).body.filter((p) => p.cancelled)).toHaveLength(2);
+
+  const file = await makeBackup(db);
+  const before = (await owner('GET', '/api/payments')).body;
+  await startEmpty();
+  await restore(db, readBackup(file));
+  const again = browser();
+  await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
+  expect((await again('GET', '/api/payments')).body).toEqual(before);
+});
+
+test('cutting a job takes its sheets from stock and keeps the leftovers, and can be taken back', async () => {
+  const owner = await withOwner();
+  const cutter = await withStaff(owner, ['cutting']);
+  const keeper = await withStaff(owner, ['stock'], 'Keeper');
+  const stock = async () => (await keeper<Stock>('GET', '/api/stock')).body;
+  const sheetsOf = async (id: string) => (await stock()).sheets.find((s) => s.materialId === id)!.sheets;
+  const [board] = sampleSettings.materials;
+  const move = (body: object) => keeper('POST', '/api/stock/moves', { id: crypto.randomUUID(), materialId: board!.id, kind: 'bought', sheets: 10, note: '', ...body });
+
+  const id = crypto.randomUUID();
+  await Promise.all([move({ id }), move({ id })]);
+  expect(await sheetsOf(board!.id)).toBe(10);
+  await move({ kind: 'counted', sheets: 12 });
+  expect(await sheetsOf(board!.id)).toBe(12);
+  for (const wrong of [{ sheets: 0 }, { sheets: 1.5 }, { kind: 'counted', sheets: -1 }, { kind: 'cut' }, { materialId: 'x' }]) expect((await move(wrong)).status).toBeGreaterThanOrEqual(400);
+
+  // One leftover that helps, and one of no use for this job
+  const offcut = { id: crypto.randomUUID(), materialId: board!.id, length: 1200, width: 700 };
+  const tiny = { ...offcut, id: crypto.randomUUID(), length: 20, width: 20 };
+  for (const o of [offcut, tiny]) expect((await keeper('POST', '/api/stock/offcuts', o)).status).toBe(200);
+  expect((await keeper('POST', '/api/stock/offcuts', { ...offcut, id: crypto.randomUUID(), length: 9999 })).status).toBe(400);
+
+  const { order } = await openJob(cutter);
+  await cutter('PUT', `/api/jobs/${order.id}`, { order: { ...order, stockOffcuts: [offcut, tiny] }, version: 1 });
+  const before = await stock();
+  const plan = optimize(orderToCut(sampleOrder).panels, sampleSettings, [offcut, tiny]);
+  const cut = (version: number) => cutter<{ cut: JobCut; error?: string }>('POST', `/api/jobs/${order.id}/cut`, { version });
+  expect((await cut(1)).status).toBe(409);
+  const both = await Promise.all([cut(2), cut(2)]);
+  expect(both.map((r) => r.status).sort()).toEqual([200, 400]);
+  const needed = plan.perMaterial.find((m) => m.materialId === board!.id)!.sheets;
+  expect(await sheetsOf(board!.id)).toBe(12 - needed);
+  const after = await stock();
+  expect(after.offcuts.map((o) => o.id)).not.toContain(offcut.id);
+  expect(after.offcuts.map((o) => o.id)).toContain(tiny.id);
+  expect(after.offcuts.filter((o) => o.fromJob === order.number)).toHaveLength(plan.sheets.flatMap((s) => s.offcuts).length);
+
+  // The price is that of whole sheets, whatever it is cut from.
+  expect((await issue(owner, 'quotation', 2)).body.amounts.total).toBe(48_418_00);
+
+  // A backup has all of it.
+  const file = await makeBackup(db);
+  const moves = (await keeper('GET', '/api/stock/moves')).body;
+  await startEmpty();
+  await restore(db, readBackup(file));
+  const again = browser();
+  await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
+  expect((await again<Stock>('GET', '/api/stock')).body).toEqual(after);
+  expect((await again('GET', '/api/stock/moves')).body).toEqual(moves);
+
+  expect((await again('DELETE', `/api/jobs/${order.id}/cut`)).status).toBe(200);
+  expect((await again<Stock>('GET', '/api/stock')).body).toEqual(before);
+  expect((await again('DELETE', `/api/jobs/${order.id}/cut`)).status).toBe(400);
+});
+
+test('one leftover can’t be used for two jobs', async () => {
+  const owner = await withOwner();
+  const offcut = { id: crypto.randomUUID(), materialId: sampleSettings.materials[0]!.id, length: 1200, width: 700 };
+  await owner('POST', '/api/stock/offcuts', offcut);
+  const jobs = [1, 2].map((n) => ({ ...sampleOrder, ...newRecord(), number: `S-${n}`, stockOffcuts: [offcut] }));
+  for (const job of jobs) await owner('PUT', `/api/jobs/${job.id}`, { order: job, version: 0 });
+  const [first, second] = jobs.map((job) => () => owner<{ error?: string }>('POST', `/api/jobs/${job.id}/cut`, { version: 1 }));
+  expect((await first!()).status).toBe(200);
+  expect((await second!()).body.error).toMatch('isn’t in stock any more');
+
+  // Once a leftover of the first is used, it can't be taken back.
+  const { offcuts } = (await owner<Stock>('GET', '/api/stock')).body;
+  const mine = offcuts.find((o) => o.materialId === offcut.materialId && o.length >= 700 && o.width >= 300) ?? offcuts[0]!;
+  await owner('PUT', `/api/jobs/${jobs[1]!.id}`, { order: { ...jobs[1]!, stockOffcuts: [mine] }, version: 1 });
+  expect((await owner('POST', `/api/jobs/${jobs[1]!.id}/cut`, { version: 2 })).status).toBe(200);
+  const back = await owner<{ error?: string }>('DELETE', `/api/jobs/${jobs[0]!.id}/cut`);
+  expect(back.body.error).toMatch('used for another job');
+});
+
+test('the report adds up the bills and payments', async () => {
+  const owner = await withOwner();
+  const bill = (await issue(owner, 'bill', 1)).body;
+  await pay(owner, { date: bill.date });
+  const report = (await owner<Report>('GET', `/api/reports?from=${bill.date}&to=${bill.date}`)).body;
+  expect(report.sales).toMatchObject({ count: 1, taxable: bill.amounts.taxable, total: 48_418_00, cost: bill.cost, profit: bill.amounts.taxable - bill.cost! });
+  expect([report.received.total, report.due]).toEqual([10_000_00, 38_418_00]);
+  expect((await owner('GET', '/api/reports?from=2026-12-31&to=2026-01-01')).status).toBe(400);
+});
+
+test('every bill gets a PDF in the bucket, also after trouble, and is made in any case', async () => {
+  const owner = await withOwner();
+  const stored = new Map<string, Uint8Array>();
+  let isDown = false;
+  app = createApp(db, {
+    isLocal: () => true, addressOf: () => 'test', secure: false,
+    files: { put: async (key, file) => { if (isDown) throw new Error('down'); stored.set(key, file); } },
+  });
+  const state = async () => (await owner('GET', '/api/files')).body;
+  const bill = (await issue(owner, 'bill', 1)).body;
+  const key = `bills/${bill.number.split('/')[1]}/${bill.number.replaceAll('/', '-')}.pdf`;
+  expect([...stored.keys()]).toEqual([key]);
+  expect(Buffer.from(stored.get(key)!).subarray(0, 5).toString()).toBe('%PDF-');
+  expect(await state()).toEqual({ on: true, stored: 1, waiting: 0 });
+
+  isDown = true;
+  expect((await owner('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Test' })).status).toBe(200);
+  expect((await issue(owner, 'bill', 1)).status).toBe(200);
+  expect(await state()).toEqual({ on: true, stored: 0, waiting: 2 });
+  expect((await owner('POST', '/api/files', {})).status).toBe(502);
+  isDown = false;
+  expect((await owner('POST', '/api/files', {})).body).toEqual({ on: true, stored: 2, waiting: 0 });
+  expect([...stored.keys()].sort()).toEqual([key, key.replace('.pdf', '-cancelled.pdf'), key.replace('0001', '0002')].sort());
+});
+
+test('a PDF can have Hindi, signs that the font lacks, and very long names', async () => {
+  const owner = await withOwner();
+  await owner('PUT', `/api/customers/${sampleCustomers[0]!.id}`, { ...sampleCustomers[0]!, name: `मीना शर्मा 😀 ${'x'.repeat(150)}`, address: 'A\tB\r\nC\u200b' });
+  const { id } = (await issue(owner, 'bill', 1)).body;
+  expect((await owner('GET', `/api/documents/${id}/pdf`)).status).toBe(200);
+});
+
+test('uploads to R2 are signed, and only made with all four settings', async () => {
+  const seen: { url: string; auth: string; size: number }[] = [];
+  const server = createServer((request, response) => {
+    let size = 0;
+    request.on('data', (part: Buffer) => (size += part.length)).on('end', () => {
+      seen.push({ url: `${request.method} ${request.url}`, auth: request.headers.authorization ?? '', size });
+      response.writeHead(request.url!.includes('bad') ? 403 : 200).end();
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const env = { R2_ACCOUNT_ID: 'a', R2_BUCKET: 'bills', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'key', R2_ENDPOINT: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+    await openFiles(env)!.put('x/1.pdf', new Uint8Array(10), 'application/pdf');
+    expect(seen[0]).toMatchObject({ url: 'PUT /bills/x/1.pdf', size: 10 });
+    expect(seen[0]!.auth).toMatch(/^AWS4-HMAC-SHA256 Credential=id\/\d{8}\/auto\/s3\/aws4_request/);
+    await expect(openFiles(env)!.put('bad.pdf', new Uint8Array(1), 'application/pdf')).rejects.toThrow('403');
+    expect(openFiles({ ...env, R2_BUCKET: '' })).toBeNull();
+    expect(openFiles({})).toBeNull();
+  } finally {
+    server.close();
+  }
 });
 
 test('one backup a day, and the last 30 are kept', async () => {

@@ -1,5 +1,5 @@
 import {
-  availableMaterials, emptyOrder, nextOrderNumber, sampleCustomers, sampleOrder, saveProduct, type Product,
+  availableMaterials, emptyOrder, nextOrderNumber, saveProduct, type Product,
 } from '@squarefoot/core';
 import { useState } from 'react';
 import { Button, LinkButton } from '../components/Button';
@@ -9,6 +9,7 @@ import { LineIcon } from '../components/LineIcon';
 import { OpenJobButton } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
+import { SetupNotice } from '../components/SetupNotice';
 import { TextField } from '../components/TextField';
 import { pageLink } from '../routes';
 import { useJob } from '../state/JobContext';
@@ -26,8 +27,8 @@ import './JobPage.css';
 
 export function JobPage() {
   const { settings } = useSettings();
-  const { customers, order, jobs, update, updateOrder, openOrder, openJob } = useJob();
-  const { isOwner, can } = useSession();
+  const { order, jobs, updateOrder, openOrder } = useJob();
+  const { can } = useSession();
   const { amounts, unplaced, old } = useJobPrice();
   const [startedId, setStartedId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -43,19 +44,6 @@ export function JobPage() {
     setStartedId(next.id);
     setAdding(false);
     openOrder(next);
-  };
-  const loadSample = () => {
-    if (order.id === sampleOrder.id) {
-      if (order.updatedAt !== sampleOrder.updatedAt && !window.confirm('Undo all changes to the sample job?')) return;
-    } else if (jobs.some((j) => j.id === sampleOrder.id)) {
-      return void openJob(sampleOrder.id);
-    }
-    // Bring back the job's customer too, if it was deleted.
-    const missing = sampleCustomers.filter(
-      (c) => c.id === sampleOrder.customerId && !customers.some((k) => k.id === c.id),
-    );
-    update({ customers: [...customers, ...missing] });
-    openOrder(sampleOrder);
   };
   const add = (product: Product) => {
     setAddedId(product.id);
@@ -76,11 +64,11 @@ export function JobPage() {
           <>
             <OpenJobButton />
             {!isEmpty && can('products') && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers</LinkButton>}
-            {isOwner && settings.company.demo && <Button onClick={loadSample}>Load sample job</Button>}
             <Button onClick={startNew}>New job</Button>
           </>
         }
       />
+      <SetupNotice />
       <SettingsChangedNotice />
       {/* The keys give each job fresh cards */}
       <div className="job__top">

@@ -4,7 +4,7 @@ import { emptyOrder, putProduct } from './order';
 import { SAMPLE_IDS, sampleSettings } from './sampleSettings';
 import type { Customer, NewRecord, Order, Product } from './types';
 
-/** Made-up customers and a job, so the demo has something to show straight away. */
+/** Made-up customers and a job, for the tests. */
 
 let count = 200;
 const record: NewRecord = () => ({

@@ -1,5 +1,4 @@
 import type { BackMethod, CuttingRules } from '@squarefoot/core';
-import { SampleBadge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { Checkbox } from '../../components/Checkbox';
 import { LengthField } from '../../components/NumberField';
@@ -32,7 +31,7 @@ export function RulesCard() {
 
   return (
     <>
-      <Card title="Cutting" aside={<SampleBadge />}>
+      <Card title="Cutting">
         <div className="form-grid">
           {mm('kerf', 'Blade width (kerf)', 'Lost at every cut', { min: 0, max: 20 })}
           {mm('edgeTrim', 'Sheet edge trim', 'Taken off each side of a new sheet')}
@@ -58,7 +57,7 @@ export function RulesCard() {
           />
         </div>
       </Card>
-      <Card title="Fitting" aside={<SampleBadge />}>
+      <Card title="Fitting">
         <div className="form-grid">
           {mm('doorGap', 'Door gap', 'Around and between doors', { min: 0, max: 20 })}
           {mm('shelfClearance', 'Shelf clearance', 'Taken off the shelf width in total', { min: 0, max: 20 })}
@@ -67,7 +66,7 @@ export function RulesCard() {
           {mm('railWidth', 'Top rail width', 'In place of a top panel', { min: 20, max: 300 })}
         </div>
       </Card>
-      <Card title="Drawers" description="The box is made of carcass board, with the back board as its bottom." aside={<SampleBadge />}>
+      <Card title="Drawers" description="The box is made of carcass board, with the back board as its bottom.">
         <div className="form-grid">
           {mm('drawerSideGap', 'Channel space', 'On each side of the box', { min: 0, max: 50 })}
           {mm('drawerHeightGap', 'Height clearance', 'How much lower the box is than its opening', { min: 0, max: 200 })}
@@ -76,14 +75,14 @@ export function RulesCard() {
           {mm('drawerGrooveDepth', 'Bottom groove depth', 'Into all four sides of the box', { min: 0, max: 15 })}
         </div>
       </Card>
-      <Card title="Sliding doors" description="They run in tracks between the sides." aside={<SampleBadge />}>
+      <Card title="Sliding doors" description="They run in tracks between the sides.">
         <div className="form-grid">
           {mm('slidingOverlap', 'Overlap', 'Where two doors meet', { min: 0, max: 200 })}
           {mm('slidingHeightGap', 'Height clearance', 'For the tracks and rollers', { min: 0, max: 200 })}
           {mm('slidingDepth', 'Track depth', 'Taken off the depth inside', { min: 20, max: 200 })}
         </div>
       </Card>
-      <Card title="Back panel" aside={<SampleBadge />}>
+      <Card title="Back panel">
         <div className="form-grid">
           <SelectField
             label="Method" options={BACK_METHODS}
