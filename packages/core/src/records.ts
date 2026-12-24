@@ -2,13 +2,28 @@ import type { BaseRecord, Customer, Order, Paise, PricingMode, Product, Quotatio
 
 /** What the server keeps for the whole business, next to jobs and settings. */
 
-/** The owner sees everything. Staff don't see costs, and can't change Setup, company details or users. */
+/** The owner sees everything. Staff do what they have rights for. They never see costs, Setup, company details or users. */
 export type Role = 'owner' | 'staff';
+
+/**
+ * What the owner can let staff do: make and change jobs and customers, see and change cut lists
+ * and sheets, make quotations, make bills, cancel bills, and print stickers of products and jobs.
+ */
+export const RIGHTS = ['jobs', 'cutting', 'quotations', 'bills', 'cancelBills', 'products'] as const;
+export type Right = (typeof RIGHTS)[number];
+
+/** Whether someone has at least one of these rights. The owner has them all. */
+export const can = (user: Pick<User, 'role' | 'rights'>, ...anyOf: Right[]) =>
+  user.role === 'owner' || anyOf.some((right) => user.rights.includes(right));
+/** Rights that need a job to work with. */
+export const JOB_RIGHTS: Right[] = ['jobs', 'cutting', 'quotations', 'bills', 'products'];
 
 export interface User extends BaseRecord {
   name: string;
+  /** What they log in with. Staff get a user ID, such as SFI-4827. */
   username: string;
   role: Role;
+  rights: Right[];
   /** False for someone who left. Their name stays on what they made. */
   active: boolean;
 }

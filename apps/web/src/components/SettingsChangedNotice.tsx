@@ -2,6 +2,7 @@ import { updateJobSettings } from '@squarefoot/core';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
 import { sameSetup } from '../state/sameSetup';
+import { useSession } from '../state/SessionContext';
 import { useSettings } from '../state/SettingsContext';
 import { Button } from './Button';
 import { Notice } from './Notice';
@@ -10,7 +11,8 @@ import { Notice } from './Notice';
 export function SettingsChangedNotice() {
   const { settings } = useSettings();
   const { order, updateOrder } = useJob();
-  if (sameSetup(order.settingsSnapshot, settings)) return null;
+  const { can } = useSession();
+  if (!can('jobs') || sameSetup(order.settingsSnapshot, settings)) return null;
 
   return (
     <Notice

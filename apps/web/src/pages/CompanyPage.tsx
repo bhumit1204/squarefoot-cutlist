@@ -21,7 +21,7 @@ export function CompanyPage() {
 
   return (
     <>
-      <PageHeader title="My company" description={isOwner ? 'Your details, the people who log in, and your standard products.' : 'Your standard products.'} />
+      <PageHeader title={isOwner ? 'My company' : 'Products'} description={isOwner ? 'Your details, the people who log in, and your standard products.' : 'With a code and a price, and their stickers.'} />
       <Tabs label="My company" tabs={tabs} selected={id} onSelect={(next) => goTo('company', next)}>
         <div className="stack"><Content /></div>
       </Tabs>

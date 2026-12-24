@@ -5,6 +5,7 @@ import { LinkButton } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Logo } from '../components/Logo';
+import { OpenJobHere } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { PrintButton } from '../components/PrintButton';
 import { SelectField } from '../components/SelectField';
@@ -13,6 +14,7 @@ import { Toggle } from '../components/Toggle';
 import { wholeRupees } from '../format';
 import { goTo, pageLink, usePagePart } from '../routes';
 import { useJob } from '../state/JobContext';
+import { useSession } from '../state/SessionContext';
 import { useSettings } from '../state/SettingsContext';
 import { useUnits } from '../state/useUnits';
 import './StickersPage.css';
@@ -37,13 +39,17 @@ const MAX_COPIES = 200;
 /** Stickers with a barcode: one for each unit of this job, or for the products list. */
 export function StickersPage() {
   const isJob = usePagePart() !== 'products';
+  const { can } = useSession();
   return (
     <>
       <div className="no-print">
         <PageHeader
           title="Stickers"
           description={isJob ? 'One for each finished unit, for delivery and fitting. Scanning it in “Open a job” finds the job.' : 'For your standard products. Scanning it when adding a product puts it in the job.'}
-          actions={<LinkButton variant="secondary" href={isJob ? pageLink('job') : pageLink('company', 'products')}>Back</LinkButton>}
+          actions={<>
+            {isJob && <OpenJobHere />}
+            <LinkButton variant="secondary" href={isJob && can('jobs') ? pageLink('job') : pageLink('company', 'products')}>Back</LinkButton>
+          </>}
         />
       </div>
       <Stickers key={isJob ? 'job' : 'products'} isJob={isJob} />

@@ -1,11 +1,12 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { RIGHTS } from '@squarefoot/core';
 import type { Db, Row } from './db';
 
 /** What a backup holds, with the columns in it. Logins that are open aren't worth keeping. */
 const TABLES: { name: string; columns: string[]; order: string }[] = [
-  { name: 'users', columns: ['id', 'username', 'name', 'role', 'active', 'password', 'createdAt', 'updatedAt'], order: 'id' },
+  { name: 'users', columns: ['id', 'username', 'name', 'role', 'rights', 'active', 'password', 'createdAt', 'updatedAt'], order: 'id' },
   { name: 'settings', columns: ['id', 'version', 'data'], order: 'id' },
   { name: 'secrets', columns: ['name', 'value'], order: 'name' },
   { name: 'customers', columns: ['id', 'data', 'updatedAt'], order: 'id' },
@@ -21,6 +22,8 @@ const TABLES: { name: string; columns: string[]; order: string }[] = [
 ];
 /** SQLite, used before, has 0 and 1 for these. */
 const BOOLEANS = ['active', 'demo'];
+/** Backups from before there were rights don't have them. Those staff could do everything. */
+const MISSING: Row = { rights: RIGHTS.join(',') };
 const FORMAT = 'squarefoot-backup-1';
 
 export type Tables = Record<string, Row[]>;
@@ -58,7 +61,7 @@ export async function restore(db: Db, tables: Tables): Promise<void> {
       const places = columns.map((_, i) => `$${i + 1}`).join(', ');
       for (const row of tables[name] ?? []) {
         const values = columns.map((column) => {
-          const value = (row[column] ?? null) as string | number | boolean | null;
+          const value = (row[column] ?? MISSING[column] ?? null) as string | number | boolean | null;
           return BOOLEANS.includes(column) ? Boolean(value) : value;
         });
         await tx.query(`INSERT INTO squarefoot.${name} (${list(columns)}) VALUES (${places})`, values);

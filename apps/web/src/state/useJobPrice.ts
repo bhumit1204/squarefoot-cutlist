@@ -24,9 +24,13 @@ type Amounts = Pick<Price, 'amounts' | 'noRate' | 'cost'>;
 
 const none = (reason?: string): Price => ({ sheets: null, laminateSheets: 0, amounts: null, noRate: [], unplaced: [], ...(reason && { reason }) });
 
+/** For staff who don't make quotations or bills. */
+const NO_PRICES: Amounts = { amounts: null, noRate: [] };
+
 /** The amounts of the job on screen. null while they are worked out. */
 function useAmounts(): Amounts | 'failed' | null {
-  const { isOwner } = useSession();
+  const { isOwner, can } = useSession();
+  const seesPrices = can('quotations', 'bills');
   const { customers, order, pricing } = useJob();
   const layout = useSheetLayout();
   const stateCode = customers.find((c) => c.id === order.customerId)?.stateCode ?? '';
@@ -40,7 +44,7 @@ function useAmounts(): Amounts | 'failed' | null {
   // Staff don't have the rates in their browser, so the server works it out for them.
   const [reply, setReply] = useState<{ of: unknown[]; amounts: Amounts | 'failed' } | null>(null);
   useEffect(() => {
-    if (isOwner || !ready) return;
+    if (isOwner || !ready || !seesPrices) return;
     let isCurrent = true;
     const show = (amounts: Amounts | 'failed') => isCurrent && setReply({ of: [ready, stateCode, pricing], amounts });
     api<Amounts>('POST', '/price', { order: ready.order, perMaterial: ready.result.perMaterial, pricing, stateCode })
@@ -48,9 +52,10 @@ function useAmounts(): Amounts | 'failed' | null {
     return () => {
       isCurrent = false;
     };
-  }, [isOwner, ready, stateCode, pricing]);
+  }, [isOwner, seesPrices, ready, stateCode, pricing]);
 
   if (isOwner) return own;
+  if (!seesPrices) return NO_PRICES;
   return reply && [ready, stateCode, pricing].every((x, i) => x === reply.of[i]) ? reply.amounts : null;
 }
 
@@ -73,6 +78,7 @@ export function useJobPrice(): Price & { old: boolean } {
         if (unplaced.length > 0) return { ...counts, amounts: null, noRate: [], reason: 'Some panels don’t fit' };
         if (!amounts) return null;
         if (amounts === 'failed') return { ...counts, amounts: null, noRate: [], reason: 'No connection' };
+        if (amounts === NO_PRICES) return { ...counts, ...amounts };
         return { ...counts, ...amounts, ...(!amounts.amounts && { reason: 'Sq.ft. rate missing' }) };
       }
     }

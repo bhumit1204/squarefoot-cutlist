@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { BUSINESS_PAGES, JOB_PAGES, pageLink, type PageId } from '../routes';
+import { BUSINESS_PAGES, JOB_PAGES, pageLink, useCanOpen, useTitleOf, type PageId } from '../routes';
 import { useSession } from '../state/SessionContext';
 import { useSettings } from '../state/SettingsContext';
 import { AccountDialog } from './AccountDialog';
@@ -11,7 +11,9 @@ const ICONS: Partial<Record<PageId, LineIconName>> = { billing: 'bill', company:
 
 /** Navigation. A sidebar on desktop, a top bar on smaller screens. */
 export function Sidebar({ current }: { current: PageId }) {
-  const { user, isOwner } = useSession();
+  const { user } = useSession();
+  const canOpen = useCanOpen();
+  const titleOf = useTitleOf();
   const { company } = useSettings().settings;
   const [showAccount, setShowAccount] = useState(false);
 
@@ -32,10 +34,10 @@ export function Sidebar({ current }: { current: PageId }) {
       </div>
       <nav className="sidebar__nav" aria-label="Main">
         <ul className="sidebar__list">
-          {JOB_PAGES.map(({ id, title }) => <li key={id}>{link(id, title)}</li>)}
-          {BUSINESS_PAGES.filter((page) => isOwner || !page.ownerOnly).map(({ id, title }, i) => (
+          {JOB_PAGES.filter((page) => canOpen(page.id)).map(({ id }) => <li key={id}>{link(id, titleOf(id))}</li>)}
+          {BUSINESS_PAGES.filter((page) => canOpen(page.id)).map(({ id }, i) => (
             <li key={id} className={i === 0 ? 'sidebar__group' : undefined}>
-              {link(id, title, ICONS[id] && <LineIcon name={ICONS[id]} />)}
+              {link(id, titleOf(id), ICONS[id] && <LineIcon name={ICONS[id]} />)}
             </li>
           ))}
         </ul>

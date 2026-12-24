@@ -112,6 +112,8 @@ export function JobProvider({ start, children }: { start: StartState; children: 
         ]);
         // Something may have been typed in the meantime. Then the next time will do.
         if (!saveQueue.isIdle || openId.current !== id) return;
+        // The owner changed what they may do, so other screens have to be shown.
+        if (`${fresh.user.role} ${fresh.user.rights}` !== `${user.role} ${user.rights}`) return window.location.reload();
         receiveSettings(fresh.settings, fresh.settingsVersion);
         knownCustomers.current = fresh.customers;
         setJob((j) => ({ ...j, customers: fresh.customers, jobs: fresh.jobs, catalogue: fresh.catalogue }));
@@ -125,7 +127,7 @@ export function JobProvider({ start, children }: { start: StartState; children: 
     const events = [[window, 'focus'], [document, 'visibilitychange']] as const;
     events.forEach(([target, name]) => target.addEventListener(name, refresh));
     return () => events.forEach(([target, name]) => target.removeEventListener(name, refresh));
-  }, [receive, receiveSettings]);
+  }, [receive, receiveSettings, user]);
 
   const store = useMemo<JobStore>(
     () => ({

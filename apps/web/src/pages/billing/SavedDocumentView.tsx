@@ -7,9 +7,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { PrintButton } from '../../components/PrintButton';
 import { TextField } from '../../components/TextField';
 import { dateAndTime, documentNumber, wholeRupees } from '../../format';
-import { goTo, pageLink } from '../../routes';
+import { goTo, JOB_PAGES, pageLink, useCanOpen } from '../../routes';
 import { api } from '../../state/api';
 import { useJob } from '../../state/JobContext';
+import { useSession } from '../../state/SessionContext';
 import { useAction } from '../../state/useAction';
 import { useDocuments } from '../../state/useDocuments';
 import { BillDocument } from '../quotation/BillDocument';
@@ -17,6 +18,9 @@ import { BillDocument } from '../quotation/BillDocument';
 /** One saved bill or quotation, to print again, look back at or cancel. */
 export function SavedDocumentView({ id }: { id: string }) {
   const { openJob } = useJob();
+  const { can } = useSession();
+  const canOpen = useCanOpen();
+  const jobPage = JOB_PAGES.find((page) => canOpen(page.id));
   const { documents } = useDocuments();
   const [saved, setSaved] = useState<SavedDocument | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -54,8 +58,8 @@ export function SavedDocumentView({ id }: { id: string }) {
           actions={
             <>
               {back}
-              <Button disabled={busy} onClick={() => void run(async () => { await openJob(saved.jobId); goTo('job'); })}>Open the job</Button>
-              {saved.kind === 'bill' && !saved.cancelled && <Button onClick={() => setCancelling(true)}>Cancel bill</Button>}
+              {jobPage && <Button disabled={busy} onClick={() => void run(async () => { await openJob(saved.jobId); goTo(jobPage.id); })}>Open the job</Button>}
+              {saved.kind === 'bill' && !saved.cancelled && can('cancelBills') && <Button onClick={() => setCancelling(true)}>Cancel bill</Button>}
               <PrintButton />
             </>
           }

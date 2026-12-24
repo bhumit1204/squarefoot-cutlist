@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  financialYear, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobProblem, nextNumber, optimize, orderProblems,
+  can, financialYear, formatNumber, goLiveProblems, gstinProblem, hideRates, indianDate, jobProblem, nextNumber, optimize, orderProblems,
   orderToCut, priceJob, type DocumentCustomer, type DocumentKind, type DocumentSummary, type Order, type PricingMode,
   type SavedDocument, type User,
 } from '@squarefoot/core';
@@ -20,12 +20,15 @@ const toSummary = (row: Row): DocumentSummary => ({
 const SUMMARY = `id, kind, number, revision, demo, date, "jobId", "jobNumber", "customerName", "customerPhone", total, "createdBy", "createdAt",
   "cancelledAt", "cancelledBy", "cancelReason"`;
 
-export const listDocuments = async (db: Db): Promise<DocumentSummary[]> =>
-  (await db.query(`SELECT ${SUMMARY} FROM squarefoot.documents ORDER BY seq DESC`)).map(toSummary);
+const canSee = (user: User, kind: DocumentKind) => (kind === 'bill' ? can(user, 'bills', 'cancelBills') : can(user, 'quotations'));
+
+export const listDocuments = async (db: Db, user: User): Promise<DocumentSummary[]> =>
+  (await db.query(`SELECT ${SUMMARY} FROM squarefoot.documents ORDER BY seq DESC`)).map(toSummary).filter((d) => canSee(user, d.kind));
 
 export async function readDocument(db: Db, user: User, id: string): Promise<SavedDocument> {
   const [row] = await db.query('SELECT * FROM squarefoot.documents WHERE id = $1', [id]);
   if (!row) throw new Problem(404, 'This document doesn’t exist');
+  if (!canSee(user, row.kind as DocumentKind)) throw new Problem(403, 'You don’t have the right to open this');
   return {
     ...toSummary(row),
     ...(JSON.parse(row.data as string) as Pick<SavedDocument, 'pricing' | 'order' | 'customer' | 'amounts'>),
@@ -41,6 +44,7 @@ export async function issueDocument(
   db: Db, user: User, input: { jobId: string; version: number; kind: DocumentKind; pricing: PricingMode }, time: Date,
 ): Promise<SavedDocument> {
   if (!['quotation', 'bill'].includes(input.kind) || !['cost', 'sqft'].includes(input.pricing)) throw new Problem(400, 'Choose quotation or bill');
+  if (!can(user, input.kind === 'bill' ? 'bills' : 'quotations')) throw new Problem(403, 'You don’t have the right to make this');
   return db.transaction((tx) => issueIn(tx, user, input, time));
 }
 

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
+import { OpenJobHere } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
@@ -12,6 +13,7 @@ import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { StatCard } from '../components/StatCard';
 import { Switch } from '../components/Switch';
 import { useJob } from '../state/JobContext';
+import { useSession } from '../state/SessionContext';
 import { useUnits } from '../state/useUnits';
 import { newRecord } from '../state/records';
 import { AdjustDialog } from './cutlist/AdjustDialog';
@@ -25,6 +27,7 @@ const isRemoved = (edit: PanelEdit) => edit.removed === true;
 
 export function CutListPage() {
   const { customers, order, updateOrder } = useJob();
+  const { can } = useSession();
   const { unit } = useUnits();
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -56,6 +59,7 @@ export function CutListPage() {
         description={`Job ${order.number}${customer ? `, ${customer.name}` : ''}. Worked out from the products. Sizes in ${unit === 'inch' ? 'inches' : unit === 'feet' ? 'feet and inches' : unit}.`}
         actions={
           <>
+            <OpenJobHere />
             {panels.length > 0 && <PrintButton />}
             {editing && panels.length > 0 && <Button onClick={() => setAdjusting(true)}>Adjust sizes</Button>}
             {editing && <Button onClick={addPanel}>Add panel</Button>}
@@ -77,7 +81,7 @@ export function CutListPage() {
         );
       })}
       {panels.length === 0 ? (
-        <EmptyState title="No panels yet">Add a product on the Job screen, or switch on Edit mode to add a panel.</EmptyState>
+        <EmptyState title="No panels yet">{can('jobs') ? 'Add a product on the Job screen' : 'Open another job'}, or switch on Edit mode to add a panel.</EmptyState>
       ) : (
         <>
           <div className="card-grid">

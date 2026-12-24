@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { sheetType, sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
+import { OpenJobHere } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { PrintButton } from '../components/PrintButton';
 import { ProblemsNotice } from '../components/ProblemsNotice';
@@ -10,6 +11,7 @@ import { Tabs } from '../components/Tabs';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { percent } from '../format';
 import { useJob } from '../state/JobContext';
+import { useSession } from '../state/SessionContext';
 import { useSheetLayout } from '../state/SheetLayoutContext';
 import { MaterialSheets } from './sheets/MaterialSheets';
 import { ProductLegend } from './sheets/ProductLegend';
@@ -22,6 +24,7 @@ const sheetCount = (n: number) => `${n} ${n === 1 ? 'sheet' : 'sheets'}`;
 
 export function SheetLayoutPage() {
   const { customers, order } = useJob();
+  const { can } = useSession();
   const layout = useSheetLayout();
   const customer = customers.find((c) => c.id === order.customerId);
 
@@ -33,12 +36,12 @@ export function SheetLayoutPage() {
           Job {order.number}{customer && `, ${customer.name}`}. Drawn with cut sizes.
           <span className="no-print"> Point at a piece, or tap it, to see where it is used.</span>
         </>}
-        actions={layout.status === 'ready' && <PrintButton />}
+        actions={<><OpenJobHere />{layout.status === 'ready' && <PrintButton />}</>}
       />
       <SettingsChangedNotice />
       <ProblemsNotice />
       {layout.status === 'empty' && (
-        <EmptyState title="No panels yet">Add a product on the Job screen first.</EmptyState>
+        <EmptyState title="No panels yet">{can('jobs') ? 'Add a product on the Job screen first.' : 'This job has no products. Open another job.'}</EmptyState>
       )}
       {layout.status === 'blocked' && (
         <EmptyState title="No layout yet">It will appear when the job is ready.</EmptyState>

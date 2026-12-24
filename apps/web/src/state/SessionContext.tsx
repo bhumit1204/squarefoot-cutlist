@@ -1,4 +1,4 @@
-import type { Order, SessionInfo, StartData, User } from '@squarefoot/core';
+import { can, type Order, type Right, type SessionInfo, type StartData, type User } from '@squarefoot/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { LoginPage } from '../pages/login/LoginPage';
@@ -20,6 +20,8 @@ export interface StartState extends StartData {
 interface Session {
   user: User;
   isOwner: boolean;
+  /** Whether they have at least one of these rights. The server checks it as well. */
+  can: (...anyOf: Right[]) => boolean;
   logOut: () => Promise<void>;
 }
 const SessionContext = createContext<Session | null>(null);
@@ -66,7 +68,7 @@ export function SessionGate({ children }: { children: (start: StartState) => Rea
   const user = state.status === 'ready' ? state.start.user : null;
   const session = useMemo<Session | null>(
     () => user && {
-      user, isOwner: user.role === 'owner',
+      user, isOwner: user.role === 'owner', can: (...anyOf) => can(user, ...anyOf),
       logOut: async () => {
         if (!(await saveQueue.flush()) && !window.confirm('Some changes aren’t saved yet. Log out and lose them?')) return;
         await api('POST', '/logout', {});

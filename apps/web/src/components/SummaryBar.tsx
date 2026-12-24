@@ -1,6 +1,7 @@
 import { wholeRupees } from '../format';
-import { pageLink, type PageId } from '../routes';
+import { pageLink, useCanOpen, type PageId } from '../routes';
 import { useJob } from '../state/JobContext';
+import { useSession } from '../state/SessionContext';
 import { useJobPrice } from '../state/useJobPrice';
 import { LinkButton } from './Button';
 import { NextLink } from './StepBar';
@@ -10,6 +11,8 @@ const count = (items: { quantity: number }[]) => String(items.reduce((sum, item)
 
 /** The job in four figures, always in view at the bottom of the screen. */
 export function SummaryBar({ current }: { current: PageId }) {
+  const seesPrices = useCanOpen()('quotation');
+  const { can } = useSession();
   const { order } = useJob();
   const { sheets, laminateSheets, amounts, reason, old } = useJobPrice();
   const blank = order.products.length > 0 && old ? '…' : '–';
@@ -21,11 +24,11 @@ export function SummaryBar({ current }: { current: PageId }) {
           <Figure label="Products" value={count(order.products)} />
           <Figure label="Panels" value={count(order.panels)} />
           <Figure label="Sheets" value={sheets === null ? blank : `${sheets}${laminateSheets > 0 ? ` + ${laminateSheets} sunmica` : ''}`} old={old} />
-          <Figure label="Total with GST" value={amounts ? wholeRupees(amounts.total) : blank} note={reason} old={old} main />
+          {seesPrices && <Figure label="Total with GST" value={amounts ? wholeRupees(amounts.total) : blank} note={reason} old={old} main />}
         </dl>
         {/* A quote needs nothing from the steps in between */}
-        {current === 'job'
-          ? <LinkButton href={pageLink('quotation')}>Show quotation</LinkButton>
+        {current === 'job' && seesPrices
+          ? <LinkButton href={pageLink('quotation')}>{can('quotations') ? 'Show quotation' : 'Make a bill'}</LinkButton>
           : <NextLink current={current} variant="secondary" />}
       </div>
     </aside>

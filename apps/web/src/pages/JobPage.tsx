@@ -6,6 +6,7 @@ import { Button, LinkButton } from '../components/Button';
 import { Card } from '../components/Card';
 import { InlineEdit } from '../components/InlineEdit';
 import { LineIcon } from '../components/LineIcon';
+import { OpenJobButton } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { TextField } from '../components/TextField';
@@ -19,7 +20,6 @@ import { useJobPrice } from '../state/useJobPrice';
 import { CustomerCard } from './job/CustomerCard';
 import { ExtraHardwareCard } from './job/ExtraHardwareCard';
 import { MaterialsCard } from './job/MaterialsCard';
-import { OpenJobDialog } from './job/OpenJobDialog';
 import { ProductCard } from './job/ProductCard';
 import { ProductGallery } from './job/ProductGallery';
 import './JobPage.css';
@@ -27,8 +27,7 @@ import './JobPage.css';
 export function JobPage() {
   const { settings } = useSettings();
   const { customers, order, jobs, update, updateOrder, openOrder, openJob } = useJob();
-  const { isOwner } = useSession();
-  const [opening, setOpening] = useState(false);
+  const { isOwner, can } = useSession();
   const { amounts, unplaced, old } = useJobPrice();
   const [startedId, setStartedId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -75,14 +74,13 @@ export function JobPage() {
         }
         actions={
           <>
-            {jobs.length > 0 && <Button onClick={() => setOpening(true)}>Open a job</Button>}
-            {!isEmpty && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers</LinkButton>}
+            <OpenJobButton />
+            {!isEmpty && can('products') && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers</LinkButton>}
             {isOwner && settings.company.demo && <Button onClick={loadSample}>Load sample job</Button>}
             <Button onClick={startNew}>New job</Button>
           </>
         }
       />
-      {opening && <OpenJobDialog onClose={() => setOpening(false)} />}
       <SettingsChangedNotice />
       {/* The keys give each job fresh cards */}
       <div className="job__top">

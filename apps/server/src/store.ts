@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
-  fillOrder, fillSettings, hideRates, nextOrderNumber, ratesText, sampleCustomers, sampleOrder, sampleSettings,
-  type CatalogueItem, type Customer, type JobSummary, type Order, type Role, type Settings, type User,
+  can, fillOrder, fillSettings, hideRates, nextOrderNumber, ratesText, sampleCustomers, sampleOrder, sampleSettings, RIGHTS,
+  type CatalogueItem, type Customer, type JobSummary, type Order, type Right, type Role, type Settings, type User,
 } from '@squarefoot/core';
 import type { Db, Row } from './db';
 import { Problem } from './problem';
@@ -35,8 +35,13 @@ const id = (value: unknown) => {
 
 // Users
 
+/** Kept in small letters, like all login names, and shown in capitals. */
+const USER_ID = /^sfi-\d{4}$/;
+const showLogin = (username: string) => (USER_ID.test(username) ? username.toUpperCase() : username);
+
 const toUser = (row: Row): User => ({
-  id: row.id as string, name: row.name as string, username: row.username as string, role: row.role as Role,
+  id: row.id as string, name: row.name as string, username: showLogin(row.username as string), role: row.role as Role,
+  rights: RIGHTS.filter((right) => row.role === 'owner' || (row.rights as string).split(',').includes(right)),
   active: row.active as boolean, createdAt: row.createdAt as string, updatedAt: row.updatedAt as string,
 });
 
@@ -57,38 +62,54 @@ function checkName(name: unknown): string {
   return checked;
 }
 
-export async function addUser(db: Db, input: { name: unknown; username: unknown; role: unknown }, password: string): Promise<User> {
-  const username = text(input.username, 'The login name', 30).trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
-    throw new Problem(400, 'A login name has 3 to 30 letters, digits, dots or dashes, without spaces');
+function checkRights(rights: unknown): Right[] {
+  const checked = RIGHTS.filter((right) => Array.isArray(rights) && rights.includes(right));
+  if (checked.length === 0) throw new Problem(400, 'Tick at least one thing they can do');
+  return checked;
+}
+
+function checkUsername(input: unknown): string {
+  const username = text(input, 'The login name', 30).trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(username) || USER_ID.test(username)) {
+    throw new Problem(400, 'A login name has 3 to 30 letters, digits, dots or dashes, without spaces, and isn’t like a user ID');
   }
+  return username;
+}
+
+/** Owners choose a login name. Staff get a user ID that nobody has. */
+export async function addUser(
+  db: Db, input: { name: unknown; username?: unknown; role: unknown; rights?: unknown }, password: string,
+): Promise<User> {
   if (input.role !== 'owner' && input.role !== 'staff') throw new Problem(400, 'Choose owner or staff');
-  const time = now();
-  const user: User = {
-    id: randomUUID(), name: checkName(input.name), username, role: input.role, active: true, createdAt: time, updatedAt: time,
-  };
-  const added = await db.query(
-    `INSERT INTO squarefoot.users (id, username, name, role, password, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $6)
-     ON CONFLICT (username) DO NOTHING RETURNING id`,
-    [user.id, username, user.name, user.role, password, time],
-  );
-  if (added.length === 0) throw new Problem(400, 'Somebody already has this login name');
-  return user;
+  const name = checkName(input.name);
+  const rights = input.role === 'owner' ? [...RIGHTS] : checkRights(input.rights);
+  const chosen = input.role === 'owner' ? checkUsername(input.username) : null;
+  for (let tries = 0; tries < 100; tries++) {
+    const [row] = await db.query(
+      `INSERT INTO squarefoot.users (id, username, name, role, rights, password, "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7) ON CONFLICT (username) DO NOTHING RETURNING *`,
+      [randomUUID(), chosen ?? `sfi-${randomInt(1000, 10_000)}`, name, input.role, rights.join(','), password, now()],
+    );
+    if (row) return toUser(row);
+    if (chosen) throw new Problem(400, 'Somebody already has this login name');
+  }
+  throw new Problem(400, 'No user ID is free');
 }
 
 /** Changes a user. A new password, or losing access, logs them out everywhere. */
 export function changeUser(
-  db: Db, userId: string, changes: { name?: unknown; role?: unknown; active?: unknown }, password?: string,
+  db: Db, userId: string, changes: { name?: unknown; role?: unknown; rights?: unknown; active?: unknown }, password?: string,
 ): Promise<User> {
   return db.transaction(async (tx) => {
     const user = await findUser(tx, { id: userId });
     if (!user) throw new Problem(404, 'This user doesn’t exist');
     const name = changes.name === undefined ? user.name : checkName(changes.name);
     const role: Role = changes.role === undefined ? user.role : changes.role === 'owner' ? 'owner' : 'staff';
+    const rights = changes.rights === undefined || role === 'owner' ? user.rights : checkRights(changes.rights);
     const active = changes.active === undefined ? user.active : changes.active === true;
     const [row] = await tx.query(
-      'UPDATE squarefoot.users SET name = $1, role = $2, active = $3, password = $4, "updatedAt" = $5 WHERE id = $6 RETURNING *',
-      [name, role, active, password ?? user.password, now(), userId],
+      'UPDATE squarefoot.users SET name = $1, role = $2, active = $3, password = $4, "updatedAt" = $5, rights = $6 WHERE id = $7 RETURNING *',
+      [name, role, active, password ?? user.password, now(), rights.join(','), userId],
     );
     const owners = await tx.query("SELECT 1 FROM squarefoot.users WHERE role = 'owner' AND active LIMIT 1");
     if (owners.length === 0) throw new Problem(400, 'There must be at least one owner who can log in');
@@ -123,6 +144,10 @@ export async function saveSettings(db: Db, input: Settings, version: number): Pr
 
 export const listCustomers = async (db: Db): Promise<Customer[]> =>
   (await db.query('SELECT data FROM squarefoot.customers ORDER BY "updatedAt" DESC')).map((row) => parse<Customer>(row)!);
+/** Someone who only cuts sees whose job it is, and no more. */
+export const customersFor = (user: User, customers: Customer[]): Customer[] =>
+  can(user, 'jobs', 'quotations', 'bills', 'products') ? customers
+    : customers.map(({ id, name, createdAt, updatedAt }) => ({ id, name, createdAt, updatedAt, phone: '', address: '', stateCode: '' }));
 export const findCustomer = async (db: Db, customerId: string | null): Promise<Customer | undefined> =>
   parse<Customer>((await db.query('SELECT data FROM squarefoot.customers WHERE id = $1', [customerId]))[0]);
 
@@ -155,8 +180,24 @@ export async function readJob(db: Db, jobId: string): Promise<{ order: Order; ve
   const [row] = await db.query('SELECT data, version, "updatedBy" FROM squarefoot.jobs WHERE id = $1', [jobId]);
   return row ? { order: fillOrder(parse<Order>(row)!), version: row.version as number, updatedBy: row.updatedBy as string } : null;
 }
-export const orderFor = async (db: Db, user: User, order: Order): Promise<Order> =>
-  ({ ...order, settingsSnapshot: await settingsFor(db, user, order.settingsSnapshot) });
+/** Without the rates for staff, and without any price for someone who only cuts. */
+export const orderFor = async (db: Db, user: User, order: Order): Promise<Order> => ({
+  ...order,
+  ...(!can(user, 'jobs', 'quotations', 'bills', 'products') && {
+    products: order.products.map(({ sqftRate: _, fixedPrice: __, ...product }) => product),
+  }),
+  settingsSnapshot: await settingsFor(db, user, order.settingsSnapshot),
+});
+
+/** The stored job with only the changes that belong to the cut list. The rest stays, whatever was sent. */
+export const withCutListOf = (stored: Order, sent: Order): Order => ({
+  ...stored,
+  panels: sent.panels, sizeAdjustments: sent.sizeAdjustments, updatedAt: sent.updatedAt,
+  products: stored.products.map(({ panelEdits: _, ...product }) => {
+    const panelEdits = sent.products.find((p) => p.id === product.id)?.panelEdits;
+    return { ...product, ...(panelEdits && { panelEdits }) };
+  }),
+});
 
 /**
  * The order with the real rates. Staff send it without, so theirs come from the server: today's
@@ -194,19 +235,22 @@ export async function saveJob(db: Db, user: User, input: Order, version: number)
   if (!isOrder(input)) throw new Problem(400, 'The job isn’t complete');
   return db.transaction(async (tx) => {
     const stored = await readJob(tx, id(input.id));
+    const isWhole = can(user, 'jobs');
+    if (!isWhole && !stored) throw new Problem(403, 'You don’t have the right to make jobs');
     if ((stored?.version ?? 0) !== version) {
       throw new Problem(409, stored ? `${stored.updatedBy} changed this job on another computer` : 'This job was deleted', 'changed');
     }
     const isTaken = async (number: string) =>
       (await tx.query('SELECT 1 FROM squarefoot.jobs WHERE number = $1 AND id <> $2', [number, input.id])).length > 0;
-    let number = text(input.number, 'The job number', 40).trim();
+    const wanted = isWhole ? input : withCutListOf(stored!.order, input);
+    let number = text(wanted.number, 'The job number', 40).trim();
     if (!number) throw new Problem(400, 'Enter a job number');
     if (await isTaken(number)) {
       if (stored) throw new Problem(400, `There is already a job ${number}`, 'numberTaken');
       // Two people started a job at the same time.
       while (await isTaken(number)) number = nextOrderNumber(number);
     }
-    const order = { ...(await withRates(tx, user, input, stored?.order)), number };
+    const order = { ...(isWhole ? await withRates(tx, user, input, stored?.order) : wanted), number };
     await tx.query(
       `INSERT INTO squarefoot.jobs (id, number, "customerId", version, data, products, "updatedAt", "updatedBy")
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

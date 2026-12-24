@@ -23,7 +23,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
-      title={user.name} description={`Login name ${user.username}, ${isOwner ? 'owner' : 'staff'}`} onClose={onClose}
+      title={user.name} description={isOwner ? `Login name ${user.username}, owner` : `User ID ${user.username}, staff`} onClose={onClose}
       actions={<><Button onClick={() => void run(logOut)}>Log out</Button><Button onClick={onClose}>Close</Button></>}
     >
       <h3>Change password</h3>

@@ -26,13 +26,13 @@ export function LoginPage({ username, reason, onDone }: { username?: string; rea
         }}
       >
         {username
-          ? <p>Login name: <strong>{username}</strong></p>
-          : <LoginField label="Login name" kind="username" autoFocus value={name} onChange={setName} />}
+          ? <p>User ID: <strong>{username}</strong></p>
+          : <LoginField label="User ID" hint="Such as SFI-4827. The owner uses their login name" kind="username" autoFocus value={name} onChange={setName} />}
         <LoginField label="Password" kind="current-password" autoFocus={Boolean(username)} value={password} onChange={setPassword} />
         {error && <Notice tone="error">{error}</Notice>}
         <Button type="submit" variant="primary" disabled={busy || !name || !password}>{busy ? 'Logging in…' : 'Log in'}</Button>
       </form>
-      {!username && <p className="field__hint">Forgot your password? The owner can give you a new one under My company.</p>}
+      {!username && <p className="field__hint">Forgot your password? The owner can give you a new one.</p>}
     </WelcomeFrame>
   );
 }

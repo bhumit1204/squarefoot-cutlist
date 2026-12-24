@@ -60,6 +60,10 @@ const MIGRATIONS = [
     ...['users', 'sessions', 'tries', 'settings', 'secrets', 'customers', 'jobs', 'documents', 'catalogue']
       .map((table) => `ALTER TABLE squarefoot.${table} ENABLE ROW LEVEL SECURITY`),
   ],
+  [
+    // Staff from before there were rights keep what they could do.
+    `ALTER TABLE squarefoot.users ADD COLUMN rights text NOT NULL DEFAULT 'jobs,cutting,quotations,bills,cancelBills,products'`,
+  ],
 ];
 
 /** Any number, as long as every copy of the server uses the same. */

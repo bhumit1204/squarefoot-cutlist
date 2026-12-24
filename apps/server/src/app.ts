@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
-  indianDate, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type SessionInfo,
-  type Settings, type StartData, type User,
+  can, indianDate, JOB_RIGHTS, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type Right,
+  type SessionInfo, type Settings, type StartData, type User,
 } from '@squarefoot/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { stream } from 'hono/streaming';
+import { createMiddleware } from 'hono/factory';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { makeBackup } from './backup';
 import type { Db } from './db';
@@ -13,7 +14,7 @@ import { cancelBill, issueDocument, listDocuments, readDocument } from './docume
 import { checkPassword, hashPassword, hashToken, MIN_PASSWORD, newToken } from './passwords';
 import { Problem } from './problem';
 import {
-  addUser, changeUser, deleteCatalogueItem, deleteCustomer, fillDb, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
+  addUser, changeUser, customersFor, deleteCatalogueItem, deleteCustomer, fillDb, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
   listUsers, orderFor, readJob, readSettings, saveCatalogueItem, saveCustomer, saveJob, saveSettings, settingsFor, withRates,
   type ImportData,
 } from './store';
@@ -119,7 +120,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
 
   app.post('/api/login', async (c) => {
     const { username, password } = await c.req.json<{ username: unknown; password: unknown }>();
-    if (typeof username !== 'string' || typeof password !== 'string') throw new Problem(400, 'Enter your login name and password');
+    if (typeof username !== 'string' || typeof password !== 'string') throw new Problem(400, 'Enter your user ID and password');
     const name = username.trim().toLowerCase();
     const [byName, byComputer] = [`${name.slice(0, 40)} ${addressOf(c)}`, addressOf(c)];
     // Counted before checking, so that many tries at once don't get through.
@@ -128,7 +129,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     }
     const user = await findUser(db, { username: name });
     const isRight = await checkPassword(password.slice(0, 200), user?.password ?? (await nobody));
-    if (!user || !isRight || !user.active) throw new Problem(401, 'The login name or password isn’t right');
+    if (!user || !isRight || !user.active) throw new Problem(401, 'The user ID or password isn’t right');
     await db.query('DELETE FROM squarefoot.tries WHERE key IN ($1, $2) OR until < $3', [byName, byComputer, Date.now()]);
     await logIn(c, user);
     return c.json({ ok: true });
@@ -155,7 +156,11 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     const [{ settings, version }, customers, jobs, catalogue] =
       await Promise.all([readSettings(db), listCustomers(db), listJobs(db), listCatalogue(db)]);
     return c.json({
-      user, settings: await settingsFor(db, user, settings), settingsVersion: version, customers, jobs, catalogue,
+      user, settings: await settingsFor(db, user, settings), settingsVersion: version,
+      // Only what their work needs
+      customers: can(user, ...JOB_RIGHTS) ? customersFor(user, customers) : [],
+      jobs: can(user, ...JOB_RIGHTS) ? jobs : [],
+      catalogue: can(user, 'jobs', 'products') ? catalogue : [],
     } satisfies StartData);
   });
 
@@ -170,27 +175,34 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     return c.json({ ok: true });
   });
 
-  app.put('/api/customers/:id', async (c) => {
+  /** For someone with at least one of these rights. */
+  const needs = (...anyOf: Right[]) => createMiddleware<Env>(async (c, next) => {
+    if (!can(c.get('user'), ...anyOf)) throw new Problem(403, 'You don’t have the right to do this');
+    await next();
+  });
+
+  // A bill can need the customer's state or address.
+  app.put('/api/customers/:id', needs('jobs', 'bills'), async (c) => {
     await saveCustomer(db, { ...(await c.req.json<Customer>()), id: c.req.param('id') });
     return c.json({ ok: true });
   });
-  app.delete('/api/customers/:id', async (c) => {
+  app.delete('/api/customers/:id', needs('jobs'), async (c) => {
     await deleteCustomer(db, c.req.param('id'));
     return c.json({ ok: true });
   });
 
-  app.get('/api/jobs/:id', async (c) => {
+  app.get('/api/jobs/:id', needs(...JOB_RIGHTS), async (c) => {
     const job = await readJob(db, c.req.param('id'));
     if (!job) throw new Problem(404, 'This job doesn’t exist');
     return c.json({ order: await orderFor(db, c.get('user'), job.order), version: job.version });
   });
-  app.put('/api/jobs/:id', async (c) => {
+  app.put('/api/jobs/:id', needs('jobs', 'cutting'), async (c) => {
     const { order, version } = await c.req.json<{ order: Order; version: number }>();
     return c.json(await saveJob(db, c.get('user'), { ...order, id: c.req.param('id') }, version));
   });
 
   /** The price for staff, whose browser doesn't have the rates to work it out. */
-  app.post('/api/price', async (c) => {
+  app.post('/api/price', needs('quotations', 'bills'), async (c) => {
     const input = await c.req.json<{ order: Order; perMaterial: MaterialUsage[]; pricing: PricingMode; stateCode: string }>();
     if (!isOrder(input.order) || !Array.isArray(input.perMaterial)) throw new Problem(400, 'The job isn’t complete');
     const order = await withRates(db, c.get('user'), input.order, (await readJob(db, input.order.id))?.order);
@@ -200,10 +212,10 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
     return c.json({ amounts, noRate });
   });
 
-  app.get('/api/documents', async (c) => c.json(await listDocuments(db)));
+  app.get('/api/documents', async (c) => c.json(await listDocuments(db, c.get('user'))));
   app.get('/api/documents/:id', async (c) => c.json(await readDocument(db, c.get('user'), c.req.param('id'))));
   app.post('/api/documents', async (c) => c.json(await issueDocument(db, c.get('user'), await c.req.json(), new Date())));
-  app.post('/api/documents/:id/cancel', async (c) => {
+  app.post('/api/documents/:id/cancel', needs('cancelBills'), async (c) => {
     const { reason } = await c.req.json<{ reason: unknown }>();
     return c.json(await cancelBill(db, c.get('user'), c.req.param('id'), reason, new Date()));
   });
@@ -223,11 +235,11 @@ export function createApp(db: Db, { isLocal, addressOf, secure }: AppOptions) {
 
   app.get('/api/users', async (c) => c.json(await listUsers(db)));
   app.post('/api/users', async (c) => {
-    const input = await c.req.json<{ name: unknown; username: unknown; role: unknown; password: unknown }>();
+    const input = await c.req.json<{ name: unknown; username?: unknown; role: unknown; rights?: unknown; password: unknown }>();
     return c.json(await addUser(db, input, await hashPassword(checkNew(input.password))));
   });
   app.patch('/api/users/:id', async (c) => {
-    const { password, ...changes } = await c.req.json<{ name?: unknown; role?: unknown; active?: unknown; password?: unknown }>();
+    const { password, ...changes } = await c.req.json<{ name?: unknown; role?: unknown; rights?: unknown; active?: unknown; password?: unknown }>();
     const hash = password === undefined ? undefined : await hashPassword(checkNew(password));
     const user = await changeUser(db, c.req.param('id'), changes, hash);
     // The owner's own new password shouldn't log them out.

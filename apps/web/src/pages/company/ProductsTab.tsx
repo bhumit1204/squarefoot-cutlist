@@ -29,7 +29,7 @@ const COLUMNS: Column[] = [
 /** The standard products, which can be added to any job and have a sticker with a barcode. */
 export function ProductsTab() {
   const { catalogue, order, update } = useJob();
-  const { isOwner } = useSession();
+  const { isOwner, can } = useSession();
   const { settings } = useSettings();
   const { sizesWithUnit } = useUnits();
   const { run, error } = useAction();
@@ -54,6 +54,7 @@ export function ProductsTab() {
         aside={
           <div className="row">
             {catalogue.length > 0 && <LinkButton variant="secondary" href={pageLink('stickers', 'products')}>Print stickers</LinkButton>}
+            {!can('jobs') && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers of a job</LinkButton>}
             {isOwner && <Button variant="primary" onClick={add}>Add product</Button>}
           </div>
         }

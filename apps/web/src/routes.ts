@@ -1,3 +1,4 @@
+import type { Right } from '@squarefoot/core';
 import { useSyncExternalStore, type ComponentType } from 'react';
 import { BillingPage } from './pages/BillingPage';
 import { CompanyPage } from './pages/CompanyPage';
@@ -8,6 +9,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SheetLayoutPage } from './pages/SheetLayoutPage';
 import { StickersPage } from './pages/StickersPage';
 import { StyleGuidePage } from './pages/StyleGuidePage';
+import { useSession } from './state/SessionContext';
 
 export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'billing' | 'company' | 'settings' | 'stickers' | 'style-guide';
 
@@ -15,27 +17,32 @@ interface Page {
   id: PageId;
   title: string;
   component: ComponentType;
-  ownerOnly?: boolean;
+  /** Staff need one of these rights. Without any, it is only for the owner. */
+  rights: Right[];
+  /** For staff who only have a part of it. */
+  staffTitle?: { without: Right | 'owner'; title: string };
 }
 
 /** The steps of a job, in the order the work is done. */
 export const JOB_PAGES: Page[] = [
-  { id: 'job', title: 'Job', component: JobPage },
-  { id: 'cut-list', title: 'Cut list', component: CutListPage },
-  { id: 'sheets', title: 'Sheet layout', component: SheetLayoutPage },
-  { id: 'quotation', title: 'Quotation', component: QuotationPage },
+  { id: 'job', title: 'Job', component: JobPage, rights: ['jobs'] },
+  { id: 'cut-list', title: 'Cut list', component: CutListPage, rights: ['cutting'] },
+  { id: 'sheets', title: 'Sheet layout', component: SheetLayoutPage, rights: ['cutting'] },
+  { id: 'quotation', title: 'Quotation', staffTitle: { without: 'quotations', title: 'Make a bill' }, component: QuotationPage, rights: ['quotations', 'bills'] },
 ];
 /** About the business as a whole. */
 export const BUSINESS_PAGES: Page[] = [
-  { id: 'billing', title: 'Billing', component: BillingPage },
-  { id: 'company', title: 'My company', component: CompanyPage },
-  { id: 'settings', title: 'Setup', component: SettingsPage, ownerOnly: true },
+  { id: 'billing', title: 'Billing', component: BillingPage, rights: ['quotations', 'bills', 'cancelBills'] },
+  { id: 'company', title: 'My company', staffTitle: { without: 'owner', title: 'Products' }, component: CompanyPage, rights: ['products'] },
+  { id: 'settings', title: 'Setup', component: SettingsPage, rights: [] },
 ];
 if (import.meta.env.DEV) {
-  BUSINESS_PAGES.push({ id: 'style-guide', title: 'Style guide', component: StyleGuidePage });
+  BUSINESS_PAGES.push({ id: 'style-guide', title: 'Style guide', component: StyleGuidePage, rights: [] });
 }
 /** Opened with a button, so not in the menu. */
-const OTHER_PAGES: Page[] = [{ id: 'stickers', title: 'Stickers', component: StickersPage }];
+const OTHER_PAGES: Page[] = [{ id: 'stickers', title: 'Stickers', component: StickersPage, rights: ['products'] }];
+
+const PAGES = [...JOB_PAGES, ...BUSINESS_PAGES, ...OTHER_PAGES];
 
 /** The steps of a job, with the short names used in the step bar. */
 export const STEPS: { id: PageId; label: string }[] = [
@@ -44,12 +51,6 @@ export const STEPS: { id: PageId; label: string }[] = [
   { id: 'sheets', label: 'Sheets' },
   { id: 'quotation', label: 'Quotation' },
 ];
-
-/** undefined on the last step, and on pages that aren't part of a job. */
-export function nextStep(current: PageId) {
-  const index = STEPS.findIndex((step) => step.id === current);
-  return index < 0 ? undefined : STEPS[index + 1];
-}
 
 /** @param part of the page, such as the id of a bill */
 export const pageLink = (id: PageId, part?: string) => `#/${id}${part ? `/${part}` : ''}`;
@@ -62,11 +63,36 @@ function subscribe(onChange: () => void) {
 
 const useAddress = () => useSyncExternalStore(subscribe, () => window.location.hash).slice(2).split('/');
 
-/** The page named in the address, e.g. #/cut-list. Unknown addresses show the first page. */
-export function useCurrentPage(isOwner: boolean): Page {
+/** Whether this user may open a page. */
+export function useCanOpen(): (id: PageId) => boolean {
+  const { isOwner, can } = useSession();
+  return (id) => {
+    const page = PAGES.find((p) => p.id === id);
+    return isOwner || Boolean(page && can(...page.rights));
+  };
+}
+
+/** What a page is called for this user. */
+export function useTitleOf(): (id: PageId) => string {
+  const { isOwner, can } = useSession();
+  return (id) => {
+    const { title, staffTitle } = PAGES.find((p) => p.id === id)!;
+    if (isOwner || !staffTitle) return title;
+    return staffTitle.without !== 'owner' && can(staffTitle.without) ? title : staffTitle.title;
+  };
+}
+
+/** The page named in the address, e.g. #/cut-list. Any other address shows the first page this user may open. */
+export function useCurrentPage(): Page {
   const [id] = useAddress();
-  return [...JOB_PAGES, ...BUSINESS_PAGES, ...OTHER_PAGES].find((page) => page.id === id && (isOwner || !page.ownerOnly)) ?? JOB_PAGES[0]!;
+  const canOpen = useCanOpen();
+  const allowed = PAGES.filter((page) => canOpen(page.id));
+  return allowed.find((page) => page.id === id) ?? allowed[0]!;
 }
 
 /** What comes after the page in the address: the 'products' of #/company/products. '' if nothing. */
-export const usePagePart = () => useAddress()[1] ?? '';
+export function usePagePart(): string {
+  const [id, part] = useAddress();
+  // The address can be of a page this user may not open, while another one is shown.
+  return useCurrentPage().id === id ? (part ?? '') : '';
+}

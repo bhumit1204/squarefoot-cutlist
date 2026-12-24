@@ -79,6 +79,7 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 - [x] h. Client changes: units, custom units by dragging, 3D, sunmica, materials per part, drawings on the bill
 - [x] i. Server with logins, My company, products list, stickers, saved bills and quotations
 - [x] j. Postgres for Supabase, and hosting on Vercel
+- [x] k. User IDs and rights for staff
 
 ## Getting around
 
@@ -172,8 +173,19 @@ Every saved bill and quotation, to find by number, customer, phone or job, and t
 ## My company screen
 
 - **Company details:** address, GSTIN (its check digit is verified), bank details, terms, HSN code and how numbers start. A business that already made bills this year enters its next number.
-- **Users:** the owner sees everything. Staff make jobs, quotations and bills, but see no costs or margin, and can't open Setup, company details or users. The server doesn't send them the rates at all. Someone who leaves is switched off, not deleted.
-- **Products:** standard products with a code, size and price. Add them here, or from a job with **More options → Save to the products list**. Staff can see and use them.
+- **Users:** only the owner can add people here. Staff get a user ID, such as `SFI-4827`, and log in with that and a password. The owner ticks what each of them can do, and only those screens are there for them:
+
+  | Right | Opens |
+  |---|---|
+  | Jobs | The Job screen: make and change jobs and customers |
+  | Cut list and sheets | See, change and print them, without prices or the customer's phone and address |
+  | Quotations | Make, open and print quotations |
+  | Bills | Make, open and print bills |
+  | Cancel bills | Open bills and cancel them |
+  | Products and stickers | See the products list, and print stickers of products and jobs |
+
+  Everyone sees all jobs, for the parts they have. Costs, margin, Setup, company details, users, backups and changes to the products list are always only for the owner. The server checks every right itself and doesn't send staff the rates at all. A right that is taken away stops working at once. Someone who leaves is switched off, not deleted.
+- **Products:** standard products with a code, size and price. Add them here, or from a job with **More options → Save to the products list**. Staff with the right for jobs can add them to a job.
 
 Everyone changes their own password by clicking their name in the menu.
 
@@ -230,7 +242,8 @@ Wastage is everything on the sheet that isn't a panel, so it includes the usable
 - Drawer boxes have sides, front and back in the carcass board and a 6 mm bottom in a groove, with 13 mm on each side for the channel. The client still has to confirm this.
 - Sliding doors overlap by 30 mm and run in front of the shelves and partitions. Drawers behind doors have their own front, inside the unit.
 - A panel added by hand for a product is part of that product's price in cost pricing.
-- Staff can make and cancel bills. The bill shows who did it and why.
+- Staff who had a login before there were rights keep that login name and can do everything staff could, until the owner changes their ticks.
+- A bill shows who made it, and who cancelled it and why.
 - One job has one valid bill at a time. Part bills and payments come later.
 - One HSN code is used for everything on a bill.
 

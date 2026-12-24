@@ -2,6 +2,7 @@ import { indianDate, type DocumentKind, type SavedDocument } from '@squarefoot/c
 import { Button, LinkButton } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
+import { OpenJobHere } from '../components/OpenJobButton';
 import { PageHeader } from '../components/PageHeader';
 import { ProblemsNotice } from '../components/ProblemsNotice';
 import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
@@ -9,7 +10,7 @@ import { StatCard } from '../components/StatCard';
 import { Toggle } from '../components/Toggle';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { documentNumber, rupees, wholeRupees } from '../format';
-import { goTo, pageLink } from '../routes';
+import { goTo, pageLink, useTitleOf } from '../routes';
 import { api } from '../state/api';
 import { useJob } from '../state/JobContext';
 import { saveQueue } from '../state/saveQueue';
@@ -26,20 +27,25 @@ import './QuotationPage.css';
 
 export function QuotationPage() {
   const layout = useSheetLayout();
-  const { isOwner } = useSession();
+  const { isOwner, can } = useSession();
+  const titleOf = useTitleOf();
+  const { order, customers } = useJob();
+  const customer = customers.find((c) => c.id === order.customerId);
 
   return (
     <>
       {/* Only the quotation or bill itself goes on paper */}
       <div className="no-print">
         <PageHeader
-          title="Quotation"
-          description={isOwner ? 'The cost breakdown is only for you. Save the document at the bottom to print it.' : 'Check the document, then save it to print it.'}
+          title={titleOf('quotation')}
+          description={isOwner ? 'The cost breakdown is only for you. Save the document at the bottom to print it.' : can('jobs')
+            ? 'Check the document, then save it to print it.' : `Job ${order.number}${customer ? `, ${customer.name}` : ''}. Check the document, then save it to print it.`}
+          actions={<OpenJobHere />}
         />
       </div>
       <SettingsChangedNotice />
       <ProblemsNotice />
-      {layout.status === 'empty' && <EmptyState title="Nothing to price yet">Add a product on the Job screen first.</EmptyState>}
+      {layout.status === 'empty' && <EmptyState title="Nothing to price yet">{can('jobs') ? 'Add a product on the Job screen first.' : 'This job has no products. Open another job.'}</EmptyState>}
       {layout.status === 'blocked' && <EmptyState title="No price yet">It will appear when the job is ready.</EmptyState>}
       {layout.status === 'working' && (
         <div role="status">
@@ -59,8 +65,17 @@ export function QuotationPage() {
   );
 }
 
+const KINDS = [
+  { value: 'quotation', label: 'Quotation', right: 'quotations' },
+  { value: 'bill', label: 'Bill', right: 'bills' },
+] as const;
+
 function Priced() {
-  const { customers, order, pricing, documentKind, update } = useJob();
+  const { customers, order, pricing, documentKind: chosenKind, update } = useJob();
+  const { can } = useSession();
+  // What was chosen last may no longer be allowed.
+  const kinds = KINDS.filter(({ right }) => can(right));
+  const documentKind = (kinds.find(({ value }) => value === chosenKind) ?? kinds[0]!).value;
   const { settings } = useSettings();
   const { amounts, noRate, cost, reason, old } = useJobPrice();
   const customer = customers.find((c) => c.id === order.customerId);
@@ -70,16 +85,16 @@ function Priced() {
   return (
     <>
       <div className="quotation__options no-print">
-        <Toggle
+        {kinds.length > 1 && <Toggle
           label="Document" value={documentKind} onChange={(kind) => update({ documentKind: kind })}
-          options={[{ value: 'quotation', label: 'Quotation' }, { value: 'bill', label: 'Bill' }]}
-        />
+          options={kinds}
+        />}
         <Toggle
           label="Pricing" value={pricing} onChange={(mode) => update({ pricing: mode })}
           options={[{ value: 'cost', label: 'Cost + margin' }, { value: 'sqft', label: 'Per sq.ft.' }]}
         />
       </div>
-      {!customer && <Notice tone="warning" action={<LinkButton href={pageLink('job')}>Go to Job</LinkButton>}>Choose a customer on the Job screen first.</Notice>}
+      {!customer && <Notice tone="warning" action={can('jobs') && <LinkButton href={pageLink('job')}>Go to Job</LinkButton>}>{can('jobs') ? 'Choose a customer on the Job screen first.' : 'This job has no customer yet.'}</Notice>}
       {customer && isBill && <BillDetails key={customer.id} customer={customer} />}
       {noRate.length > 0 && (
         <Notice tone="warning">

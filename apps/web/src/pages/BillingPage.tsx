@@ -11,6 +11,7 @@ import { Tabs } from '../components/Tabs';
 import { TextField } from '../components/TextField';
 import { documentNumber, longDate, rupees, wholeRupees } from '../format';
 import { pageLink, usePagePart } from '../routes';
+import { useSession } from '../state/SessionContext';
 import { useSettings } from '../state/SettingsContext';
 import { latestOnly, useDocuments } from '../state/useDocuments';
 import './BillingPage.css';
@@ -37,7 +38,9 @@ const NAMES = { bill: ['bill', 'bills'], quotation: ['quotation', 'quotations'] 
 function DocumentList() {
   const { documents, error } = useDocuments();
   const { demo } = useSettings().settings.company;
-  const [kind, setKind] = useState<DocumentKind>('bill');
+  const { can } = useSession();
+  const tabs = ([['bill', 'Bills', can('bills', 'cancelBills')], ['quotation', 'Quotations', can('quotations')]] as const).filter(([, , allowed]) => allowed);
+  const [kind, setKind] = useState<DocumentKind>(tabs[0]![0]);
   const [search, setSearch] = useState('');
   const [showDemo, setShowDemo] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -62,10 +65,7 @@ function DocumentList() {
       {documents && (
         <Tabs
           label="Kind of document" selected={kind} onSelect={(id) => setKind(id as DocumentKind)}
-          tabs={[
-            { id: 'bill', label: 'Bills', note: String(ofKind('bill').length) },
-            { id: 'quotation', label: 'Quotations', note: String(ofKind('quotation').length) },
-          ]}
+          tabs={tabs.map(([id, label]) => ({ id, label, note: String(ofKind(id).length) }))}
         >
           {ofKind(kind).length === 0 ? (
             <EmptyState title={`No ${NAMES[kind][1]} yet`}>Open a job, go to Quotation, and save it there.</EmptyState>

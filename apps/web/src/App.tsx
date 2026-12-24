@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { AppLayout } from './components/AppLayout';
-import { useCurrentPage } from './routes';
-import { useSession } from './state/SessionContext';
+import { useCurrentPage, useTitleOf } from './routes';
 
 export function App() {
-  const { isOwner } = useSession();
-  const { id, title, component: CurrentPage } = useCurrentPage(isOwner);
+  const { id, component: CurrentPage } = useCurrentPage();
+  const title = useTitleOf()(id);
 
   useEffect(() => {
     document.title = `${title} | SquareFoot Innovations`;

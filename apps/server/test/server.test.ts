@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  sampleCustomers, sampleOrder, sampleSettings, saveProduct, type DocumentSummary, type JobSummary, type Order, type SavedDocument,
+  RIGHTS, sampleCustomers, sampleOrder, sampleSettings, saveProduct, type DocumentSummary, type JobSummary, type Order, type Right, type SavedDocument,
   type StartData, type User,
 } from '@squarefoot/core';
 import { DatabaseSync } from 'node:sqlite';
@@ -39,10 +39,11 @@ async function withOwner(): Promise<Browser> {
   expect((await owner('POST', '/api/setup', { name: 'Owner', username: 'owner', password: PASSWORD })).status).toBe(200);
   return owner;
 }
-async function withStaff(owner: Browser): Promise<Browser> {
-  expect((await owner('POST', '/api/users', { name: 'Ravi', username: 'ravi', password: PASSWORD, role: 'staff' })).status).toBe(200);
+async function withStaff(owner: Browser, rights: readonly Right[] = RIGHTS, name = 'Ravi'): Promise<Browser> {
+  const { status, body } = await owner<User>('POST', '/api/users', { name, password: PASSWORD, role: 'staff', rights });
+  expect(status).toBe(200);
   const staff = browser();
-  expect((await staff('POST', '/api/login', { username: 'Ravi', password: PASSWORD })).status).toBe(200);
+  expect((await staff('POST', '/api/login', { username: body.username, password: PASSWORD })).status).toBe(200);
   return staff;
 }
 const openJob = async (who: Browser, id = sampleOrder.id) => (await who<{ order: Order; version: number }>('GET', `/api/jobs/${id}`)).body;
@@ -125,7 +126,7 @@ test('staff never receive costs, and cannot change what is the owner’s', async
   expect(seen).not.toMatch(/"labour":\{"mode":"perSqft","rate":[1-9]/);
   expect((await owner<SavedDocument>('GET', `/api/documents/${quotation.id}`)).body.cost).toBeGreaterThan(0);
 
-  const user = (await owner<User[]>('GET', '/api/users')).body.find((u) => u.username === 'ravi')!;
+  const user = (await owner<User[]>('GET', '/api/users')).body.find((u) => u.name === 'Ravi')!;
   for (const [method, path, body] of [
     ['PUT', '/api/settings', { settings: sampleSettings, version: 1 }], ['GET', '/api/users'], ['GET', '/api/backup'],
     ['POST', '/api/users', { name: 'A', username: 'abc', password: PASSWORD, role: 'owner' }],
@@ -342,6 +343,117 @@ test('what was kept in SQLite is moved once', async () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('staff get a user ID of their own, which only the owner can make', async () => {
+  const owner = await withOwner();
+  const add = (who: Browser, body: object) => who<User>('POST', '/api/users', { name: 'Ravi', role: 'staff', password: PASSWORD, ...body });
+  const { body: user } = await add(owner, { rights: ['jobs'] });
+  expect(user.username).toMatch(/^SFI-\d{4}$/);
+  expect(user.rights).toEqual(['jobs']);
+  const { body: other } = await add(owner, { rights: ['jobs', 'everything'] });
+  expect(other.username).not.toBe(user.username);
+  expect(other.rights).toEqual(['jobs']);
+  expect((await add(owner, { rights: [] })).status).toBe(400);
+  // Nobody can choose something that looks like a user ID.
+  expect((await add(owner, { role: 'owner', username: 'SFI-1234' })).status).toBe(400);
+
+  const staff = browser();
+  expect((await staff('POST', '/api/login', { username: 'Ravi', password: PASSWORD })).status).toBe(401);
+  expect((await staff('POST', '/api/login', { username: user.username.toLowerCase(), password: PASSWORD })).status).toBe(200);
+  expect((await add(staff, { rights: ['jobs'] })).status).toBe(403);
+  // Nor can they give themselves rights.
+  expect((await staff('PATCH', `/api/users/${user.id}`, { rights: RIGHTS })).status).toBe(403);
+});
+
+test('each right opens only its own part', async () => {
+  const owner = await withOwner();
+  const customer = sampleCustomers[0]!;
+  const quotation = (await issue(owner, 'quotation', 1)).body;
+  const bill = (await issue(owner, 'bill', 1)).body;
+  const job = await openJob(owner);
+  const price = { order: job.order, perMaterial: [], pricing: 'cost', stateCode: '27' };
+  // An old version, or a bill that exists, is refused later than a missing right.
+  const parts: [string, string, unknown, Right[]][] = [
+    ['GET', `/api/jobs/${sampleOrder.id}`, undefined, ['jobs', 'cutting', 'quotations', 'bills', 'products']],
+    ['PUT', `/api/jobs/${sampleOrder.id}`, { ...job, version: 99 }, ['jobs', 'cutting']],
+    ['PUT', `/api/customers/${customer.id}`, customer, ['jobs', 'bills']],
+    ['DELETE', `/api/customers/${crypto.randomUUID()}`, undefined, ['jobs']],
+    ['POST', '/api/price', price, ['quotations', 'bills']],
+    ['GET', `/api/documents/${quotation.id}`, undefined, ['quotations']],
+    ['GET', `/api/documents/${bill.id}`, undefined, ['bills', 'cancelBills']],
+    ['POST', '/api/documents', { jobId: sampleOrder.id, version: 99, kind: 'quotation', pricing: 'cost' }, ['quotations']],
+    ['POST', '/api/documents', { jobId: sampleOrder.id, version: 99, kind: 'bill', pricing: 'cost' }, ['bills']],
+    ['POST', `/api/documents/${bill.id}/cancel`, { reason: '' }, ['cancelBills']],
+    ['PUT', '/api/settings', { settings: sampleSettings, version: 1 }, []],
+    ['PUT', `/api/catalogue/${crypto.randomUUID()}`, {}, []],
+    ['GET', '/api/backup', undefined, []],
+  ];
+  for (const right of RIGHTS) {
+    const staff = await withStaff(owner, [right], right);
+    for (const [method, path, body, allowed] of parts) {
+      const { status } = await staff(method, path, body);
+      expect(status === 403, `${right}: ${method} ${path}`).toBe(!allowed.includes(right));
+    }
+    const kinds = (await staff<DocumentSummary[]>('GET', '/api/documents')).body.map((d) => d.kind);
+    expect(kinds, right).toEqual({ quotations: ['quotation'], bills: ['bill'], cancelBills: ['bill'] }[right as string] ?? []);
+  }
+});
+
+test('someone who only cuts changes the cut list and nothing else, and sees no prices', async () => {
+  const owner = await withOwner();
+  const { order: original } = await openJob(owner);
+  const [first, ...rest] = original.products;
+  const priced = { ...original, products: [{ ...first!, fixedPrice: 5_000_000 }, ...rest] };
+  await owner('PUT', `/api/jobs/${original.id}`, { order: priced, version: 1 });
+
+  const cutter = await withStaff(owner, ['cutting']);
+  const start = (await cutter<StartData>('GET', '/api/start')).body;
+  const { order, version } = await openJob(cutter);
+  expect(start.customers.find((c) => c.id === order.customerId)).toMatchObject({ name: sampleCustomers[0]!.name, phone: '', address: '' });
+  expect(start.catalogue).toEqual([]);
+  expect(JSON.stringify(order)).not.toContain('fixedPrice');
+
+  const changed = {
+    ...order, number: 'HACKED', customerId: null, products: order.products.map((p) => ({ ...p, width: 1 })),
+    sizeAdjustments: [{ materialId: order.panels[0]!.materialId, length: 2, width: 0 }],
+  };
+  expect((await cutter('PUT', `/api/jobs/${order.id}`, { order: changed, version })).status).toBe(200);
+  const { order: after } = await openJob(owner);
+  expect(after.sizeAdjustments).toEqual(changed.sizeAdjustments);
+  expect({ ...after, sizeAdjustments: [], updatedAt: '' }).toEqual({ ...priced, sizeAdjustments: [], updatedAt: '' });
+  const job = { ...sampleOrder, ...newRecord() };
+  expect((await cutter('PUT', `/api/jobs/${job.id}`, { order: job, version: 0 })).status).toBe(403);
+});
+
+test('a right that is taken away stops working at once', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner, ['quotations', 'bills']);
+  const user = (await owner<User[]>('GET', '/api/users')).body.find((u) => u.name === 'Ravi')!;
+  expect((await issue(staff, 'bill', 1)).status).toBe(200);
+  await owner('PATCH', `/api/users/${user.id}`, { rights: ['quotations'] });
+  expect((await issue(staff, 'bill', 1)).status).toBe(403);
+  expect((await staff<StartData>('GET', '/api/start')).body.user.rights).toEqual(['quotations']);
+});
+
+test('staff from before there were rights keep what they could do', async () => {
+  const owner = await withOwner();
+  await withStaff(owner, ['jobs']);
+  const tables = readBackup(await makeBackup(db));
+  await startEmpty();
+  await restore(db, { ...tables, users: tables.users!.map(({ rights: _, ...user }) => user) });
+  const again = browser();
+  await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
+  expect((await again<User[]>('GET', '/api/users')).body.map((u) => u.rights)).toEqual([[...RIGHTS], [...RIGHTS]]);
+});
+
+test('a database from before there were rights is brought up to date', async () => {
+  const owner = await withOwner();
+  await withStaff(owner, ['jobs']);
+  await db.query('ALTER TABLE squarefoot.users DROP COLUMN rights');
+  await db.query('DELETE FROM squarefoot.migrations WHERE id = 2');
+  await migrate(db);
+  expect((await owner<User[]>('GET', '/api/users')).body.map((u) => u.rights)).toEqual([[...RIGHTS], [...RIGHTS]]);
 });
 
 test('one backup a day, and the last 30 are kept', async () => {

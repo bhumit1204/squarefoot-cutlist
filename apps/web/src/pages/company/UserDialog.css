@@ -1,0 +1,41 @@
+.user-dialog__rights {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.user-dialog__rights legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.user-dialog__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Under the label, next to the box */
+.user-dialog__hint {
+  margin: 0 0 0 calc(18px + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.user-dialog__login {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.user-dialog__login dt {
+  color: var(--color-text-muted);
+}
+
+.user-dialog__login dd {
+  margin: 0;
+  font-weight: 600;
+  user-select: all;
+}
