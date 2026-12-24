@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @squarefoot/server --filter @squarefoot/web dev",
     "start": "pnpm build && pnpm --filter @squarefoot/server start",
+    "desktop": "pnpm build && pnpm --filter @squarefoot/desktop start",
     "reset-password": "pnpm --silent --filter @squarefoot/server reset-password",
     "build": "pnpm --filter @squarefoot/web build",
     "test": "pnpm -r test",

@@ -10,11 +10,12 @@ Needs Node 22.13 or newer and pnpm 10.
 pnpm install
 pnpm start      # for daily use: http://localhost:8080, and its window shows the address for other computers
 pnpm dev        # for changing the app: http://localhost:5173
+pnpm desktop    # the same app in a window of its own, to try out
 pnpm test
 pnpm typecheck
 ```
 
-Both use the same data. Without a `.env` file, that is a small database of its own in the `data` folder, for trying things out. The first time, the app asks you to make the owner's login. That only works on the computer that runs it, never over the internet.
+All three use the same data. Without a `.env` file, that is a small database of its own in the `data` folder, for trying things out. The first time, the app asks you to make the owner's login. That only works on the computer that runs it, never over the internet.
 
 **A new business starts empty.** There are no customers, jobs or made-up prices. The Job screen lists what the owner has to enter first: prices, labour and margin in Setup, and the GSTIN, address and HSN code under My company. A job can't be quoted while something it uses has no price, and no bill can be made while the company details are incomplete.
 
@@ -39,6 +40,16 @@ pnpm reset-password owner
 `packages/core` is plain TypeScript with no React or browser code, so that Electron and React Native can use it later. Lengths are whole mm, money is whole paise, and edge band and sunmica thickness is whole microns. Sizes are shown in the unit chosen in Setup but always kept in mm.
 
 The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view is shown, and is part of the build, so it works without internet.
+
+## Desktop app
+
+`pnpm desktop` opens the app in a window of its own, with Electron. It is a trial of how that feels, not an installer yet. The first time, it downloads Electron, which needs internet.
+
+- It is the same app: `apps/desktop` only has the window, and starts the server of `apps/server` and the pages of `apps/web`. A change to those is in both.
+- It uses the same data and `.env`. Without Supabase, only one of the desktop app, `pnpm start` and `pnpm dev` can be open at a time, and the desktop app says so. With Supabase, they can all be.
+- Other computers can't connect to it. Use `pnpm start` for that, or Supabase on each.
+- **Print or save PDF** shows a preview first, with a print button.
+- The menu with Print, zoom and full screen shows up with the Alt key.
 
 ## Supabase
 

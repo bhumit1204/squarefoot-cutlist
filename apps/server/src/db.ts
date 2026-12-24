@@ -195,7 +195,7 @@ export async function openLocal(folder: string): Promise<Db> {
   mkdirSync(folder, { recursive: true });
   const lock = join(folder, 'in-use.txt');
   const other = existsSync(lock) ? Number(readFileSync(lock, 'utf8')) : 0;
-  if (other && other !== process.pid && isRunning(other)) throw new Error('The app is running already. Stop it first, with Ctrl+C in its window.');
+  if (other && other !== process.pid && isRunning(other)) throw new Error('The app is running already. Close its window first, or stop it with Ctrl+C where it was started.');
   writeFileSync(lock, String(process.pid));
   const { PGlite } = await import('@electric-sql/pglite');
   const db = wrapPglite(await PGlite.create(join(folder, 'db')));

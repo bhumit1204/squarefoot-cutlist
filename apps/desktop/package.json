@@ -1,0 +1,22 @@
+{
+  "name": "@squarefoot/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "build/main.cjs",
+  "scripts": {
+    "start": "tsx build.ts && electron .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  },
+  "devDependencies": {
+    "@squarefoot/core": "workspace:*",
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

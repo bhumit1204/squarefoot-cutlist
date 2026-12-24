@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "buildVercel.ts"]
+  "include": ["src", "test", "buildVercel.ts", "bundle.ts"]
 }
