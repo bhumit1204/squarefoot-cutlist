@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@squarefoot/core": "workspace:*",
+    "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "0.188.0"

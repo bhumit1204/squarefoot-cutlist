@@ -142,6 +142,7 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 - [x] k. User IDs and rights for staff
 - [x] l. Empty start, payments, stock and offcuts, reports, PDFs of bills
 - [x] m. Backups online every day, reports of errors, installer for Windows
+- [x] n. Work screen, Find, WhatsApp messages, UPI code and activity list
 
 ## Getting around
 
@@ -242,6 +243,25 @@ Every saved bill, quotation and payment, to find by number, customer, phone or j
 
 **Download PDF** gives any bill or quotation as a PDF with the same figures. Quotations show a drawing of each product and bills don't, on screen and in the PDF. Its font has English and Hindi. Other Indian scripts show as empty boxes there, while **Print or save PDF** shows them all.
 
+**Send** on a bill or quotation, and **Remind** under Dues, write a message to the customer and open WhatsApp with it. Change it first if you like. Nothing goes out before you press send in WhatsApp. The PDF has to be attached there, or use **Share the PDF** on devices that can. This is free and needs no account besides WhatsApp.
+
+**Show UPI code** on a bill that isn't paid shows a QR code with the exact amount, for the customer to scan. It needs a UPI ID under My company. The app isn't told when it is paid, so record the payment as usual.
+
+## Work screen
+
+Every job in one place, by how far it is: Enquiry, Quoted, Confirmed, Being made, Ready. Delivered jobs and those that were not ordered are under **Finished**.
+
+- **Jobs move on by themselves:** with a quotation, with a bill or payment, and with **Mark as cut**. The button on a card moves it one further by hand. A job can't go back to before what was already done.
+- Click a card for the date it was promised, a note for the others, or a message to the customer.
+- A job that is late or due within 3 days is marked, and so is a quotation without an answer for 3 days.
+- Staff with the right for jobs, cutting, quotations or bills see it. There are no prices, and those who only cut see no phone numbers.
+
+It changes nothing in the job itself, its cut list or its prices.
+
+## Find
+
+**Find** in the menu, or Ctrl K anywhere, looks through jobs, customers, phone numbers, bills, quotations and screens.
+
 ## Stock screen
 
 - **Sheets:** how many boards and sunmica sheets there are. Enter what you buy, and correct the number after counting.
@@ -271,6 +291,7 @@ Only for the owner: sales, GST, money received, dues, profit and sheets used, fo
   | Products and stickers | See the products list, and print stickers of products and jobs |
 
   Everyone sees all jobs, for the parts they have. Costs, margin, Setup, company details, users, backups and changes to the products list are always only for the owner. The server checks every right itself and doesn't send staff the rates at all. A right that is taken away stops working at once. Someone who leaves can be switched off, or deleted for good. Their name stays on the jobs and bills they made.
+- **Activity:** who did what and when: bills, payments, cancellations, stock, users and settings. It starts from the day this version is installed. Work on the same job is listed once a day. Only the owner sees it.
 - **Products:** standard products with a code, size and price. Add them here, or from a job with **More options → Save to the products list**. Staff with the right for jobs can add them to a job.
 
 Everyone changes their own password by clicking their name in the menu.

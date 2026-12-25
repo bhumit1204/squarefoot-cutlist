@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { BUSINESS_PAGES, JOB_PAGES, pageLink, useCanOpen, useTitleOf, type PageId } from '../routes';
 import { useSession } from '../state/SessionContext';
 import { AccountDialog } from './AccountDialog';
+import { FindButton } from './FindButton';
 import { LineIcon, type LineIconName } from './LineIcon';
 import { Logo } from './Logo';
 import './Sidebar.css';
 
-const ICONS: Partial<Record<PageId, LineIconName>> = { billing: 'bill', stock: 'box', reports: 'chart', company: 'building', settings: 'gear' };
+const ICONS: Partial<Record<PageId, LineIconName>> = { work: 'board', billing: 'bill', stock: 'box', reports: 'chart', company: 'building', settings: 'gear' };
 
 /** Navigation. A sidebar on desktop, a top bar on smaller screens. */
 export function Sidebar({ current }: { current: PageId }) {
@@ -41,6 +42,7 @@ export function Sidebar({ current }: { current: PageId }) {
           ))}
         </ul>
       </nav>
+      <FindButton />
       <button type="button" className="sidebar__link sidebar__user" title="Password and log out" onClick={() => setShowAccount(true)}>
         <LineIcon name="person" />
         <span className="sidebar__user-name">{user.name}</span>

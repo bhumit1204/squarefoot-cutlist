@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import postgres from 'postgres';
+import { makeExtraTables } from './extraTables';
 
 export type Row = Record<string, unknown>;
 
@@ -121,6 +122,11 @@ const LOCK = 'SELECT pg_advisory_xact_lock(7316)';
 
 /** Makes the tables, or brings them up to date. */
 export async function migrate(db: Db): Promise<void> {
+  await runMigrations(db);
+  await makeExtraTables(db);
+}
+
+async function runMigrations(db: Db): Promise<void> {
   const doneIn = async (at: Db) => {
     const [found] = await at.query("SELECT to_regclass('squarefoot.migrations') IS NOT NULL AS exists");
     if (!found!.exists) return 0;

@@ -191,3 +191,10 @@ export interface JobCut {
   offcutsUsed: number;
   offcutsKept: number;
 }
+
+/** Who did what, for the owner. */
+export interface ActivityEntry {
+  at: string;
+  by: string;
+  text: string;
+}

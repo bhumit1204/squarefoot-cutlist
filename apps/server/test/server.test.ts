@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   RIGHTS, saveProduct, startSettings, type DocumentSummary, type JobSummary, type Order, optimize, orderToCut, type JobCut, type Payment, type Report, type Right, type SavedDocument, type SavedPayment, type Stock,
-  type StartData, type User,
+  type ActivityEntry, type StartData, type User, type WorkJob,
 } from '@squarefoot/core';
 import { sampleCustomers, sampleOrder, sampleSettings } from '@squarefoot/core/samples';
 import { PGlite } from '@electric-sql/pglite';
@@ -772,4 +772,86 @@ test('error reports leave out folders, and nothing breaks on odd input', () => {
   expect(describe({ name: 'Error', stack })).toBe('Error\n  saveJob store.ts:12:5\n  main.ts:3:1\n  render index.js:1:2');
   for (const odd of [null, undefined, 'text', 5, {}, { name: 'a b', message: 5, stack: {} }]) expect(describe(odd)).toBe('Error');
   expect(openNotify({})).toBeNull();
+});
+
+const workOf = async (who: Browser) => (await who<WorkJob[]>('GET', '/api/work')).body.find((j) => j.id === sampleOrder.id)!;
+const textsOf = async (owner: Browser) => (await owner<ActivityEntry[]>('GET', '/api/activity')).body.map((e) => `${e.by} ${e.text}`);
+
+test('the Work screen follows the job by itself, and keeps what was chosen', async () => {
+  const owner = await withOwner();
+  const path = `/api/work/${sampleOrder.id}`;
+  const choice = { stage: 'enquiry', dueOn: null, note: '' };
+  expect(await workOf(owner)).toMatchObject({ stage: 'enquiry', dueOn: null, note: '', isCut: false });
+  await issue(owner, 'quotation', 1);
+  expect((await workOf(owner)).stage).toBe('quoted');
+  expect((await owner('PUT', path, choice)).body.error).toMatch(/already has a quotation/);
+  expect((await owner<WorkJob>('PUT', path, { stage: 'confirmed', dueOn: '2027-01-15', note: ' Call first ' })).body)
+    .toMatchObject({ stage: 'confirmed', dueOn: '2027-01-15', note: 'Call first' });
+  expect((await owner('POST', `/api/jobs/${sampleOrder.id}/cut`, { version: 1 })).status).toBe(200);
+  expect(await workOf(owner)).toMatchObject({ stage: 'making', dueOn: '2027-01-15' });
+  await owner('DELETE', `/api/jobs/${sampleOrder.id}/cut`);
+  expect((await workOf(owner)).stage).toBe('confirmed');
+  // The job itself was left alone.
+  expect((await openJob(owner)).version).toBe(1);
+
+  for (const wrong of [{ ...choice, stage: 'x' }, { ...choice, stage: 'ready', dueOn: '2027-02-30' }, { ...choice, stage: 'ready', note: 5 }]) {
+    expect((await owner('PUT', path, wrong)).status, JSON.stringify(wrong)).toBe(400);
+  }
+  expect((await owner('PUT', `/api/work/${crypto.randomUUID()}`, choice)).status).toBe(404);
+});
+
+test('the workshop sees the work without phone numbers, and others not at all', async () => {
+  const owner = await withOwner();
+  const cutter = await withStaff(owner, ['cutting']);
+  const seller = await withStaff(owner, ['quotations'], 'Meena');
+  const cashier = await withStaff(owner, ['payments'], 'Kiran');
+  expect((await workOf(seller)).customerPhone).not.toBe('');
+  expect((await workOf(cutter)).customerPhone).toBe('');
+  expect((await cutter('PUT', `/api/work/${sampleOrder.id}`, { stage: 'ready', dueOn: null, note: '' })).status).toBe(200);
+  expect((await cashier('GET', '/api/work')).status).toBe(403);
+  expect((await cutter('GET', '/api/activity')).status).toBe(403);
+});
+
+test('the owner sees who did what, without passwords, and only what worked', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner);
+  const { order } = await openJob(staff);
+  for (const version of [1, 2]) await staff('PUT', `/api/jobs/${order.id}`, { order, version });
+  const bill = (await issue(staff, 'bill', 3)).body;
+  await staff('POST', '/api/payments', { id: crypto.randomUUID(), jobId: order.id, kind: 'received', amount: 5000_00, method: 'cash', date: '2026-01-05', note: '' });
+  await staff('POST', `/api/documents/${bill.id}/cancel`, { reason: '' });
+  await staff('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Wrong size' });
+  const ravi = (await owner<User[]>('GET', '/api/users')).body.find((u) => u.name === 'Ravi')!;
+  await owner('PATCH', `/api/users/${ravi.id}`, { password: 'another password' });
+  await owner('DELETE', `/api/users/${ravi.id}`);
+  const texts = await textsOf(owner);
+  expect(texts.join()).not.toContain('another password');
+  expect(texts).toEqual([
+    `Owner deleted user Ravi (${ravi.username.toLowerCase()})`,
+    'Owner changed user Ravi: a new password',
+    `Ravi cancelled bill ${bill.number}: Wrong size`,
+    expect.stringMatching(/^Ravi recorded ₹5,000 from .+ \(REC/),
+    expect.stringMatching(new RegExp(`^Ravi made bill ${bill.number} for .+, ₹`)),
+    `Ravi worked on job ${order.number}`,
+    `Owner added user Ravi (${ravi.username})`,
+  ]);
+});
+
+test('a version of the app without Work and the activity list still opens the database', async () => {
+  const owner = await withOwner();
+  await owner('PUT', `/api/work/${sampleOrder.id}`, { stage: 'ready', dueOn: null, note: 'By van' });
+  const [{ last }] = (await db.query<{ last: number }>('SELECT max(id) AS last FROM squarefoot.migrations')) as [{ last: number }];
+  expect(last).toBe(6);
+  const tables = readBackup(await makeBackup(db));
+  await startEmpty();
+  await restore(db, tables);
+  const again = browser();
+  await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
+  expect(await workOf(again)).toMatchObject({ stage: 'ready', note: 'By van' });
+  expect(await textsOf(again)).toHaveLength(1);
+  // From an older backup, without them
+  const { '"jobStages"': _, activity: __, ...older } = tables;
+  await startEmpty();
+  await restore(db, older);
+  expect((await db.query('SELECT 1 FROM squarefoot.jobs')).length).toBe(1);
 });

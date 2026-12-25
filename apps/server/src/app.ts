@@ -1,13 +1,14 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   can, indianDate, JOB_RIGHTS, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type Right,
-  startSettings, type SessionInfo, type Settings, type StartData, type User,
+  startSettings, type SessionInfo, type Settings, type StartData, type User, type WorkChoice,
 } from '@squarefoot/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { stream } from 'hono/streaming';
 import { createMiddleware } from 'hono/factory';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { listActivity, noteActivity } from './activity';
 import { makeBackup } from './backup';
 import type { Db } from './db';
 import { filesState, storeBills } from './billFiles';
@@ -25,6 +26,7 @@ import {
   addUser, changeUser, customersFor, deleteCatalogueItem, deleteCustomer, deleteUser, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
   listUsers, orderFor, readJob, readSettings, saveCatalogueItem, saveCustomer, saveJob, saveSettings, settingsFor, withRates,
 } from './store';
+import { listWork, saveWork } from './work';
 
 const COOKIE = 'squarefoot';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -177,6 +179,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     c.set('user', user);
     await next();
   });
+  app.use('/api/*', noteActivity(db, (error) => reportError(db, notify, error, 'activity list')));
 
   app.get('/api/start', async (c) => {
     const user = c.get('user');
@@ -298,14 +301,20 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     return c.json({ ok: true });
   });
 
+  const seesWork = needs('jobs', 'cutting', 'quotations', 'bills');
+  app.get('/api/work', seesWork, async (c) => c.json(await listWork(db, c.get('user'))));
+  app.put('/api/work/:id', seesWork, async (c) =>
+    c.json(await saveWork(db, c.get('user'), c.req.param('id'), await c.req.json<WorkChoice>(), new Date())));
+
   // Only for the owner
 
   const ownerOnly = async (c: Context<Env>, next: () => Promise<void>) => {
     if (c.get('user').role !== 'owner') throw new Problem(403, 'Only the owner can do this');
     await next();
   };
-  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*']) app.use(path, ownerOnly);
+  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*', '/api/activity']) app.use(path, ownerOnly);
 
+  app.get('/api/activity', async (c) => c.json(await listActivity(db)));
   app.get('/api/reports', async (c) => c.json(await readReport(db, c.get('user'), c.req.query('from'), c.req.query('to'))));
   app.get('/api/files', async (c) => c.json(await filesState(db, files)));
   app.post('/api/files', async (c) => {
