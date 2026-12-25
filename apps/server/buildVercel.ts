@@ -23,6 +23,8 @@ writeJson(join(FUNCTION, '.vc-config.json'), {
 });
 writeJson(join(OUTPUT, 'config.json'), {
   version: 3,
+  // At 2 at night in India: a backup, and PDFs that still have to be stored
+  crons: [{ path: '/api/night', schedule: '30 20 * * *' }],
   routes: [
     { src: '/(.*)', headers: SECURITY_HEADERS, continue: true },
     { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },

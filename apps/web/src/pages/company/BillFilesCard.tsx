@@ -29,7 +29,7 @@ export function BillFilesCard() {
     >
       <p>
         {!state.on ? 'Not set up. Bills are safe in the database, and the README says how to add this.'
-          : state.waiting > 0 ? `${state.stored} stored, ${state.waiting} still to be stored.` : `All ${state.stored} stored.`}
+          : state.waiting > 0 ? `${state.stored} stored, ${state.waiting} still to be stored.` : state.stored > 0 ? `All ${state.stored} stored.` : 'There are no bills yet.'}
       </p>
       {error && <Notice tone="error">{error}.</Notice>}
     </Card>

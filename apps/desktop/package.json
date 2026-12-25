@@ -1,11 +1,12 @@
 {
   "name": "@squarefoot/desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "build/main.cjs",
   "scripts": {
     "start": "tsx build.ts && electron .",
+    "installer": "tsx build.ts && tsx installer.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "@squarefoot/core": "workspace:*",
     "@types/node": "^22.20.8",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"

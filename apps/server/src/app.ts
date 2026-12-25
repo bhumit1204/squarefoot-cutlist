@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   can, indianDate, JOB_RIGHTS, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type Right,
   startSettings, type SessionInfo, type Settings, type StartData, type User,
@@ -15,7 +15,9 @@ import { billPdf } from './billPdf';
 import { cancelBill, issueDocument, listDocuments, readDocument } from './documents';
 import { checkPassword, hashPassword, hashToken, MIN_PASSWORD, newToken } from './passwords';
 import { addPayment, cancelPayment, listPayments, paidFor, readPayment } from './payments';
+import { clearErrors, describe, listErrors, reportError, type Notify } from './errorReports';
 import type { FileStore } from './files';
+import { backUpOnline, lastOnlineBackup } from './onlineBackup';
 import { Problem } from './problem';
 import { readReport } from './reports';
 import { addOffcut, changeStock, listMoves, markAsCut, readCut, readStock, removeOffcut, undoCut } from './stock';
@@ -29,6 +31,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_DAYS = 30;
 /** Wrong passwords for one login name from one computer, and for all names from one computer. */
 const TRIES = { forName: 8, forComputer: 40, ms: 15 * 60 * 1000 };
+/** From one user in 15 minutes. */
+const ERRORS_KEPT = 20;
 const BACKUP_PART = 256 * 1024;
 const MAX_BODY = 20 * 1024 * 1024;
 
@@ -39,21 +43,27 @@ export interface AppOptions {
   addressOf: (c: Context) => string;
   /** On the internet, the login only goes over HTTPS. */
   secure: boolean;
-  /** Where the PDFs of bills go. null or left out if nowhere. */
+  /** Where the PDFs of bills and the backups go. null or left out if nowhere. */
   files?: FileStore | null;
+  /** Tells whoever looks after the app about errors in it. */
+  notify?: Notify | null;
+  /** What Vercel sends along when it starts the work of the night. */
+  nightSecret?: string | undefined;
 }
 
 type Env = { Variables: { user: User } };
 
-export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: AppOptions) {
+export function createApp(db: Db, { isLocal, addressOf, secure, files = null, notify = null, nightSecret }: AppOptions) {
   const app = new Hono<Env>();
   /** Checked when the login name doesn't exist, so that it takes just as long. */
   const nobody = hashPassword(randomUUID());
 
-  app.onError((error, c) => {
+  app.onError(async (error, c) => {
     if (error instanceof Problem) return c.json({ error: error.message, code: error.code }, error.status);
     if (error instanceof SyntaxError) return c.json({ error: 'The request isn’t valid' }, 400);
     console.error(error);
+    // The address with the ids left out
+    await reportError(db, notify, error, `server, ${c.req.method} ${c.req.path.replace(/[0-9a-f-]{36}/gi, ':id').slice(0, 80)}`);
     return c.json({ error: 'Something went wrong on the server. Its window shows the details.' }, 500);
   });
   app.notFound((c) => c.json({ error: 'Not found' }, 404));
@@ -149,6 +159,16 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: 
     return c.json({ ok: true });
   });
 
+  /** Started by Vercel every night. See buildVercel.ts. */
+  app.get('/api/night', async (c) => {
+    const [given, right] = [c.req.header('authorization') ?? '', `Bearer ${nightSecret}`].map((text) => Buffer.from(hashToken(text)));
+    if (!nightSecret || !timingSafeEqual(given!, right!)) throw new Problem(401, 'Only Vercel can start this');
+    if (!files) return c.json({ ok: false });
+    await storeBills(db, files);
+    await backUpOnline(db, files, new Date());
+    return c.json({ ok: true });
+  });
+
   // For everyone who is logged in
 
   app.use('/api/*', async (c, next) => {
@@ -179,6 +199,14 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: 
     }
     await changeUser(db, user.id, {}, await hashPassword(checkNew(password)));
     await logIn(c, user);
+    return c.json({ ok: true });
+  });
+
+  /** An error in the pages. Only its kind and the lines of code are kept, whatever is sent. */
+  app.post('/api/errors', async (c) => {
+    const { error, page } = await c.req.json<{ error: unknown; page: unknown }>();
+    if ((await countTry(`errors ${c.get('user').id}`)) > ERRORS_KEPT) return c.json({ ok: false });
+    await reportError(db, notify, error, `page ${typeof page === 'string' && /^[a-z-]{1,30}$/.test(page) ? page : 'unknown'}`);
     return c.json({ ok: true });
   });
 
@@ -276,7 +304,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: 
     if (c.get('user').role !== 'owner') throw new Problem(403, 'Only the owner can do this');
     await next();
   };
-  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files']) app.use(path, ownerOnly);
+  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*']) app.use(path, ownerOnly);
 
   app.get('/api/reports', async (c) => c.json(await readReport(db, c.get('user'), c.req.query('from'), c.req.query('to'))));
   app.get('/api/files', async (c) => c.json(await filesState(db, files)));
@@ -284,6 +312,32 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null }: 
     const { error } = await storeBills(db, files);
     if (error) throw new Problem(502, `The PDFs could not be stored: ${error}`);
     return c.json(await filesState(db, files));
+  });
+
+  app.post('/api/files/backup', async (c) => {
+    if (!files) throw new Problem(400, 'Cloudflare R2 isn’t set up');
+    try {
+      await backUpOnline(db, files, new Date(), true);
+    } catch (error) {
+      throw new Problem(502, `The backup could not be stored: ${(error as Error).message}`);
+    }
+    return c.json({ ok: true });
+  });
+
+  /** Whether backups and error reports work. */
+  app.get('/api/care', async (c) =>
+    c.json({ backups: files !== null, lastBackup: await lastOnlineBackup(db), notify: notify !== null, errors: await listErrors(db) }));
+  app.delete('/api/care/errors', async (c) => {
+    await clearErrors(db);
+    return c.json({ ok: true });
+  });
+  app.post('/api/care/test', async (c) => {
+    try {
+      await notify?.('SquareFoot app: this is a test. Error reports arrive here.');
+    } catch (error) {
+      throw new Problem(502, `The test could not be sent: ${describe(error)}`);
+    }
+    return c.json({ ok: true });
   });
 
   // Not by whoever took the money, so that cash can't disappear.

@@ -15,6 +15,8 @@ import { openFiles } from '../src/files';
 import { backUpDaily, makeBackup, readBackup, restore } from '../src/backup';
 import { connectPostgres, migrate, wrapPglite, type Db } from '../src/db';
 import { issueDocument } from '../src/documents';
+import { describe, openNotify } from '../src/errorReports';
+import { backUpOnline } from '../src/onlineBackup';
 import { listUsers, saveCustomer, saveJob, saveSettings } from '../src/store';
 
 const PASSWORD = 'correct horse';
@@ -384,6 +386,10 @@ test('each right opens only its own part', async () => {
     ['GET', '/api/reports?from=2026-01-01&to=2026-12-31', undefined, []],
     ['GET', '/api/files', undefined, []],
     ['POST', '/api/files', {}, []],
+    ['POST', '/api/files/backup', {}, []],
+    ['GET', '/api/care', undefined, []],
+    ['POST', '/api/care/test', {}, []],
+    ['DELETE', '/api/care/errors', undefined, []],
     ['GET', `/api/documents/${bill.id}/pdf`, undefined, ['bills', 'cancelBills', 'payments']],
   ];
   for (const right of RIGHTS) {
@@ -452,6 +458,7 @@ test('a database from before there were rights is brought up to date', async () 
   await db.query('ALTER TABLE squarefoot.users DROP COLUMN rights');
   await db.query('DROP TABLE squarefoot.payments, squarefoot."stockMoves", squarefoot.offcuts, squarefoot.cuts');
   await db.query('ALTER TABLE squarefoot.documents DROP COLUMN "storedAt"');
+  await db.query('DROP TABLE squarefoot.chores, squarefoot.errors');
   await db.query('DELETE FROM squarefoot.migrations WHERE id >= 2');
   await migrate(db);
   expect((await owner<User[]>('GET', '/api/users')).body.sort((a, b) => a.role.localeCompare(b.role)).map((u) => u.rights)).toEqual([[...RIGHTS], OLD_RIGHTS]);
@@ -632,7 +639,7 @@ test('every bill gets a PDF in the bucket, also after trouble, and is made in an
   let isDown = false;
   app = createApp(db, {
     isLocal: () => true, addressOf: () => 'test', secure: false,
-    files: { put: async (key, file) => { if (isDown) throw new Error('down'); stored.set(key, file); } },
+    files: { put: async (key, file) => { if (isDown) throw new Error('down'); stored.set(key, file); }, remove: async () => {} },
   });
   const state = async () => (await owner('GET', '/api/files')).body;
   const bill = (await issue(owner, 'bill', 1)).body;
@@ -692,4 +699,77 @@ test('one backup a day, and the last 30 are kept', async () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('a backup goes to the bucket every night, and only Vercel can start it', async () => {
+  const owner = await withOwner();
+  const stored = new Map<string, Uint8Array>();
+  const removed: string[] = [];
+  const files = { put: async (key: string, file: Uint8Array) => void stored.set(key, file), remove: async (key: string) => void removed.push(key) };
+  const options = { isLocal: () => true, addressOf: () => 'test', secure: false, files };
+  const night = (secret: string) => browser()('GET', '/api/night', undefined, { authorization: `Bearer ${secret}` });
+
+  app = createApp(db, options);
+  // Without a secret of its own, nobody gets in.
+  expect((await night('undefined')).status).toBe(401);
+  app = createApp(db, { ...options, nightSecret: 'secret' });
+  expect((await night('wrong')).status).toBe(401);
+  expect(stored.size).toBe(0);
+  expect((await night('secret')).status).toBe(200);
+  const [[key, file]] = [...stored] as [[string, Uint8Array]];
+  expect(key).toMatch(/^backups\/squarefoot-\d{4}-\d\d-\d\d\.json\.gz$/);
+  expect(readBackup(Buffer.from(file)).jobs).toHaveLength(1);
+  expect((await owner('GET', '/api/care')).body).toMatchObject({ backups: true, lastBackup: key.slice(19, 29) });
+
+  // Once a day, unless it is asked for
+  stored.clear();
+  await night('secret');
+  expect(stored.size).toBe(0);
+  expect((await owner('POST', '/api/files/backup', {})).status).toBe(200);
+  expect(stored.size).toBe(1);
+
+  // Old ones go, but not those of the 1st of a month.
+  removed.length = 0;
+  await backUpOnline(db, files, new Date('2026-12-05T10:00:00Z'), true);
+  expect(removed).toHaveLength(9);
+  expect(removed).toContain('backups/squarefoot-2026-11-05.json.gz');
+  expect(removed).not.toContain('backups/squarefoot-2026-11-06.json.gz');
+  expect(removed).not.toContain('backups/squarefoot-2026-11-01.json.gz');
+});
+
+test('an error is told once a day, without anything about customers', async () => {
+  const owner = await withOwner();
+  const told: string[] = [];
+  app = createApp(db, { isLocal: () => true, addressOf: () => 'test', secure: false, notify: async (text) => void told.push(text) });
+  const staff = await withStaff(owner, ['cutting']);
+  const send = (error: unknown, page = 'quotation') => staff('POST', '/api/errors', { error, page });
+  const error = { name: 'Error', message: 'No price for Meena Shah, 98765 43210', stack: 'Error: No price for Meena Shah\n    at price (https://app.example/assets/index-Ab1.js:12:345)' };
+  await send(error);
+  await send(error);
+  expect(told).toHaveLength(1);
+  expect(told[0]).toContain('price index-Ab1.js:12:345');
+  await send({ name: 'TypeError', message: "Cannot read properties of undefined (reading 'width')" }, 'Meena Shah');
+  expect(told[1]).toContain("reading 'width'");
+  const { errors } = (await owner<{ errors: { count: number }[] }>('GET', '/api/care')).body;
+  expect(errors.map((e) => e.count).sort()).toEqual([1, 2]);
+  expect(JSON.stringify([told, errors])).not.toMatch(/Meena|Shah|98765/);
+
+  // An error on the server itself
+  await db.query('ALTER TABLE squarefoot.customers RENAME TO gone');
+  expect((await owner('DELETE', `/api/customers/${sampleCustomers[0]!.id}`)).status).toBe(500);
+  expect(told[2]).toContain('DELETE /api/customers/:id');
+  expect(told[2]).toContain('42P01');
+  await db.query('ALTER TABLE squarefoot.gone RENAME TO customers');
+
+  for (let i = 0; i < 25; i++) await send({ name: `E${i}` });
+  expect(told.length).toBeLessThan(25);
+  await owner('DELETE', '/api/care/errors');
+  expect((await owner<{ errors: unknown[] }>('GET', '/api/care')).body.errors).toEqual([]);
+});
+
+test('error reports leave out folders, and nothing breaks on odd input', () => {
+  const stack = 'x\n    at saveJob (C:\\Users\\Meena\\app\\store.ts:12:5)\n    at file:///home/meena/app/main.ts:3:1\nrender@http://a/b/index.js:1:2';
+  expect(describe({ name: 'Error', stack })).toBe('Error\n  saveJob store.ts:12:5\n  main.ts:3:1\n  render index.js:1:2');
+  for (const odd of [null, undefined, 'text', 5, {}, { name: 'a b', message: 5, stack: {} }]) expect(describe(odd)).toBe('Error');
+  expect(openNotify({})).toBeNull();
 });

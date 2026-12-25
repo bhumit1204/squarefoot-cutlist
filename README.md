@@ -11,6 +11,7 @@ pnpm install
 pnpm start      # for daily use: http://localhost:8080, and its window shows the address for other computers
 pnpm dev        # for changing the app: http://localhost:5173
 pnpm desktop    # the same app in a window of its own, to try out
+pnpm installer  # makes the installer for Windows
 pnpm test
 pnpm typecheck
 ```
@@ -23,7 +24,7 @@ All three use the same data. Without a `.env` file, that is a small database of 
 
 **Other computers** need to be on the same network, and Windows may ask to allow Node.js through the firewall. Allow private networks only. On the office network the pages and passwords aren't encrypted, so use passwords you use nowhere else. Over the internet, use Vercel, which encrypts everything.
 
-**Backups:** when the app runs on a computer, it saves one each day in `data/backups` and keeps the last 30. **My company → Download a backup** gives one at any time, also on Vercel. A backup can be put in a new, empty database:
+**Backups:** when the app runs on a computer, it saves one each day in `data/backups` and keeps the last 30. **My company → Download a backup** gives one at any time, also on Vercel. With Cloudflare R2, one also goes there every day. A backup can be put in a new, empty database:
 
 ```bash
 pnpm restore-backup squarefoot-2026-12-24.json.gz
@@ -43,13 +44,31 @@ The 3D view uses [three](https://threejs.org). It is loaded only when a 3D view 
 
 ## Desktop app
 
-`pnpm desktop` opens the app in a window of its own, with Electron. It is a trial of how that feels, not an installer yet. The first time, it downloads Electron, which needs internet.
+`pnpm desktop` opens the app from this folder in a window of its own, with Electron. The first time, it downloads Electron, which needs internet.
 
-- It is the same app: `apps/desktop` only has the window, and starts the server of `apps/server` and the pages of `apps/web`. A change to those is in both.
-- It uses the same data and `.env`. Without Supabase, only one of the desktop app, `pnpm start` and `pnpm dev` can be open at a time, and the desktop app says so. With Supabase, they can all be.
-- Other computers can't connect to it. Use `pnpm start` for that, or Supabase on each.
-- **Print or save PDF** shows a preview first, with a print button.
-- The menu with Print, zoom and full screen shows up with the Alt key.
+`pnpm installer` makes `apps/desktop/release/out/SquareFoot-Setup-1.0.0.exe`. Run it on a Windows computer with 64 bits. Give this one file to the others: they need no Node.js and none of this code. Windows installs it for the person who opens it, without an administrator.
+
+**The first time, the installed app asks where the data is:**
+
+- **Shared by the office:** enter the address of the app on Vercel. Everyone works with the same jobs and bills. The computer only shows the pages, so the database password and other keys are never on it.
+- **Only on this computer:** the app keeps its own data and works without internet. It is not shared with anyone. The data and its daily backups are in `%APPDATA%\SquareFoot Innovations\data`.
+
+**File → Change where the data is** asks again. Nothing is deleted or copied by that. To move data, use a backup.
+
+- **"Windows protected your PC"** shows up while installing, as the installer isn't signed. Choose **More info → Run anyway**. A code signing certificate for the company takes this away.
+- **New versions:** with the address of the office, new pages come by themselves with every deploy. A new installer is needed only when the window itself changes, or for "Only on this computer". Raise `version` in `apps/desktop/package.json`, run `pnpm installer` and install it over the old one. The data stays.
+- **Uninstalling** keeps the data too. Delete the folder above to remove it.
+- **Print or save PDF** shows a preview first, with a print button. The menu shows up with the Alt key.
+- Without Supabase, only one of `pnpm desktop`, `pnpm start` and `pnpm dev` can be open at a time, and the app says so. The installed app has data of its own.
+
+To reset a password or restore a backup in an app that keeps its data only on that computer, close it and point the command at its folder, in PowerShell:
+
+```powershell
+$env:SQUAREFOOT_HOME = "$env:APPDATA\SquareFoot Innovations"
+pnpm reset-password owner
+```
+
+`apps/desktop` only has the window. The server is that of `apps/server` and the pages are those of `apps/web`, so a change to those is in both.
 
 ## Supabase
 
@@ -64,9 +83,9 @@ The tables are in a schema named `squarefoot`, which Supabase's own web API does
 
 Supabase's free plan pauses a project after a week without use and has no backups. Use a paid plan for real bills.
 
-## PDFs of bills in Cloudflare R2
+## Cloudflare R2: PDFs of bills and daily backups
 
-This is optional. Every bill is complete in the database. With R2, a PDF of each bill is also stored in a private bucket when the bill is made, and another one if it is cancelled.
+Every bill is complete in the database, so the app works without R2. With it, a PDF of each bill is also stored in a private bucket when the bill is made, and another one if it is cancelled. A backup of everything goes there every day.
 
 1. On dash.cloudflare.com, open **R2 Object Storage** and make a bucket, such as `squarefoot-bills`. Leave public access off.
 2. Choose **Manage API tokens** and make a token with **Object Read & Write**, for that bucket only.
@@ -75,12 +94,29 @@ This is optional. Every bill is complete in the database. With R2, a PDF of each
 
 The files are named by financial year and number: `bills/26-27/SFI-26-27-0001.pdf`. If R2 can't be reached, the bill is still made and its PDF waits.
 
+**Daily backups** need one more value on Vercel: `CRON_SECRET`, a long random text of your own, with at least 16 letters and digits. Vercel then makes the backup every night after 2 o'clock. With `pnpm start` or the desktop app, it happens by itself while they run.
+
+- **My company → Backup** shows the day of the last one, and warns if it is more than two days old. **Make a copy in Cloudflare now** tries it.
+- They are named `backups/squarefoot-2026-12-25.json.gz`. Those of the last 30 days are kept, and that of the 1st of every month for good.
+- To go back to one, download it in the Cloudflare dashboard and use `pnpm restore-backup` with a new, empty database. Try this once before you rely on it.
+- They have all customers, bills and logins in them, though no readable passwords. Keep the bucket private.
+
+## Errors in the app
+
+When something in the app itself breaks, it is kept under **My company → Errors in the app**, for the owner. To also get a message, put the address of a channel in `ERROR_WEBHOOK_URL`, in `.env` and in Vercel. **Send a test message** tries it.
+
+- **Slack:** make an app with **Incoming Webhooks** and copy the address for a channel.
+- **Google Chat:** in a space, **Apps & integrations → Webhooks**. This needs a Google Workspace account.
+- **Discord:** channel settings, **Integrations → Webhooks**.
+
+A report has the kind of error, the screen and the lines of code. Names, phone numbers, amounts and what was typed are left out. The same error is told once a day at most. Whoever has the address can write in the channel, so keep it as secret as a password.
+
 ## Vercel
 
 Do the Supabase steps first and make the owner's login from your computer, as nobody can do that over the internet.
 
 1. On vercel.com, import this GitHub repository. Leave the build settings as they are: they come from `vercel.json`.
-2. Under **Environment Variables**, add `DATABASE_URL` with the same address as in `.env`.
+2. Under **Environment Variables**, add `DATABASE_URL` with the same address as in `.env`. Add the values for R2, `CRON_SECRET` and `ERROR_WEBHOOK_URL` too if you use them.
 3. Deploy, and open the address Vercel shows. Every push to `main` updates it.
 
 `pnpm build:vercel` makes what Vercel hosts, in `.vercel/output`: the web app as files, and the server as one function in Mumbai. Sheets are laid out in the browser. The server only does so to check the amounts when a quotation or bill is saved. Vercel's free plan is only for non-commercial use.
@@ -104,6 +140,8 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 - [x] i. Server with logins, My company, products list, stickers, saved bills and quotations
 - [x] j. Postgres for Supabase, and hosting on Vercel
 - [x] k. User IDs and rights for staff
+- [x] l. Empty start, payments, stock and offcuts, reports, PDFs of bills
+- [x] m. Backups online every day, reports of errors, installer for Windows
 
 ## Getting around
 

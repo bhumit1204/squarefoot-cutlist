@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>SquareFoot Innovations</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { display: grid; place-content: center; justify-items: center; gap: 24px; min-height: 100vh; margin: 0; padding: 16px; background: #efebe3; color: #18202b; font: 16px/1.5 system-ui, sans-serif; }
+      svg { width: 220px; fill: #16382c; }
+      form { display: grid; gap: 16px; width: 100%; max-width: 460px; padding: 32px; background: #fff; border: 1px solid #ddd6c9; border-radius: 12px; }
+      h1 { margin: 0; font-size: 24px; }
+      p { margin: 0; }
+      label.choice { display: flex; gap: 12px; padding: 12px 16px; border: 1px solid #7f7a6f; border-radius: 8px; cursor: pointer; }
+      label.choice:has(:checked) { border-color: #0b6b58; background: #e0f1ec; }
+      .choice input { margin-top: 5px; accent-color: #0b6b58; }
+      small { display: block; color: #5c5a54; }
+      input[type='text'] { width: 100%; padding: 8px 12px; border: 1px solid #7f7a6f; border-radius: 8px; font: inherit; }
+      button { padding: 10px 16px; border: 0; border-radius: 8px; background: #0b6b58; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: 0.5; }
+      :focus-visible { outline: 2px solid #0b6b58; outline-offset: 2px; }
+      #problem { color: #b3261e; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <!-- logo -->
+    <form>
+      <h1>Where is your data?</h1>
+      <label class="choice"><input type="radio" name="place" value="address" checked /><span>Shared by the office<small>Everyone works with the same jobs and bills. You need the address of the app.</small></span></label>
+      <label id="address">Address<input type="text" name="address" placeholder="app.example.in" spellcheck="false" autofocus /></label>
+      <label class="choice"><input type="radio" name="place" value="here" /><span>Only on this computer<small>For one computer, or to try the app. It works without internet.</small></span></label>
+      <p id="problem" role="alert" hidden></p>
+      <button>Open the app</button>
+    </form>
+    <script>
+      const form = document.querySelector('form');
+      const problem = document.getElementById('problem');
+      form.addEventListener('change', (event) => {
+        // Hiding the message moves the button, which would lose the click that ends the typing.
+        if (event.target.name !== 'place') return;
+        document.getElementById('address').hidden = form.place.value !== 'address';
+        problem.hidden = true;
+      });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button');
+        button.disabled = true;
+        problem.hidden = true;
+        const wrong = await window.choosePlace(form.place.value === 'address' ? form.address.value : null);
+        button.disabled = false;
+        problem.hidden = !wrong;
+        problem.textContent = wrong ? wrong + '.' : '';
+      });
+    </script>
+  </body>
+</html>

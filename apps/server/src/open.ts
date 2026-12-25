@@ -3,12 +3,14 @@ import { join, resolve } from 'node:path';
 import { connectPostgres, migrate, openLocal, type Db } from './db';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
-const ENV_FILE = join(ROOT, '.env');
+/** The installed desktop app has these two in places of its own. */
+const HOME = process.env.SQUAREFOOT_HOME || ROOT;
+export const WEB_FOLDER = process.env.SQUAREFOOT_WEB || join(ROOT, 'apps/web/dist');
+const ENV_FILE = join(HOME, '.env');
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 /** Backups, and the built-in database. Set SQUAREFOOT_DATA to use another folder. */
-export const DATA_FOLDER = resolve(process.env.SQUAREFOOT_DATA || join(ROOT, 'data'));
-export const WEB_FOLDER = join(ROOT, 'apps/web/dist');
+export const DATA_FOLDER = resolve(process.env.SQUAREFOOT_DATA || join(HOME, 'data'));
 export const usesSupabase = Boolean(process.env.DATABASE_URL);
 
 /** The database in DATABASE_URL, or else the one built in. Stops with a clear message if it can't. */

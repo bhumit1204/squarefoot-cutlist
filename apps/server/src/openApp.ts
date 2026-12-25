@@ -5,7 +5,9 @@ import { indianDate } from '@squarefoot/core';
 import type { Context } from 'hono';
 import { createApp } from './app';
 import { backUpDaily } from './backup';
+import { openNotify, reportError } from './errorReports';
 import { openFiles } from './files';
+import { backUpOnline } from './onlineBackup';
 import { DATA_FOLDER, openDb, WEB_FOLDER } from './open';
 import { readWebFiles } from './webFiles';
 
@@ -26,13 +28,21 @@ function addressOf(c: Context): string {
  */
 export async function openApp({ withWeb }: { withWeb: boolean }) {
   const db = await openDb();
-  const makeBackup = () =>
-    backUpDaily(db, join(DATA_FOLDER, 'backups'), indianDate(new Date()))
-      .catch((error: unknown) => console.error('The daily backup could not be made:', error));
-  void makeBackup();
-  setInterval(makeBackup, HOUR_MS).unref();
+  const files = openFiles(process.env);
+  const notify = openNotify(process.env);
+  const makeBackups = async () => {
+    try {
+      await backUpDaily(db, join(DATA_FOLDER, 'backups'), indianDate(new Date()));
+      if (files) await backUpOnline(db, files, new Date());
+    } catch (error) {
+      console.error('The daily backup could not be made:', error);
+      await reportError(db, notify, error, 'daily backup');
+    }
+  };
+  void makeBackups();
+  setInterval(makeBackups, HOUR_MS).unref();
 
-  const app = createApp(db, { addressOf, secure: false, files: openFiles(process.env), isLocal: (c) => isThisComputer(addressOf(c)) });
+  const app = createApp(db, { addressOf, secure: false, files, notify, isLocal: (c) => isThisComputer(addressOf(c)) });
   if (withWeb) {
     if (!existsSync(join(WEB_FOLDER, 'index.html'))) {
       console.error('The web app isn’t built yet. Run: pnpm start');

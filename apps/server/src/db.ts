@@ -104,6 +104,16 @@ const MIGRATIONS = [
   ],
   // When its PDF was stored in Cloudflare R2
   ['ALTER TABLE squarefoot.documents ADD COLUMN "storedAt" text'],
+  [
+    // The last day that something daily was done, such as the backup in the bucket
+    'CREATE TABLE squarefoot.chores (name text PRIMARY KEY, day text NOT NULL)',
+    // Errors in the code. Nothing about customers or jobs. Neither table is in a backup.
+    `CREATE TABLE squarefoot.errors (
+      id text PRIMARY KEY, text text NOT NULL, place text NOT NULL, count integer NOT NULL, "firstAt" text NOT NULL, "lastAt" text NOT NULL, "toldAt" text NOT NULL
+    )`,
+    'ALTER TABLE squarefoot.chores ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE squarefoot.errors ENABLE ROW LEVEL SECURITY',
+  ],
 ];
 
 /** Any number, as long as every copy of the server uses the same. */

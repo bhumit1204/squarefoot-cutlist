@@ -2,6 +2,7 @@ import { getRequestListener } from '@hono/node-server';
 import type { Hono } from 'hono';
 import { createApp } from './app';
 import { connectPostgres, migrate } from './db';
+import { openNotify, reportError } from './errorReports';
 import { openFiles } from './files';
 
 /** The server on Vercel. It has no computer of its own, so everything is in Supabase. */
@@ -17,6 +18,8 @@ async function start() {
     addressOf: (c) => c.req.header('x-real-ip') ?? '',
     secure: true,
     files: openFiles(process.env),
+    notify: openNotify(process.env),
+    nightSecret: process.env.CRON_SECRET,
   });
 }
 
@@ -31,6 +34,7 @@ export default getRequestListener(async (request) => {
     app = undefined;
     const { code, message } = error as Error & { code?: string };
     console.error('The server could not start:', code ?? message);
+    await reportError(null, openNotify(process.env), error, 'start of the server');
     return Response.json({ error: 'The database can’t be reached. The log on Vercel shows why.' }, { status: 500 });
   }
 });

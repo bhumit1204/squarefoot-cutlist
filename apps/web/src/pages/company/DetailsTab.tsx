@@ -1,5 +1,4 @@
 import { companyProblems, financialYear, formatNumber, gstinProblem, indianDate, type Company } from '@squarefoot/core';
-import { LinkButton } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Notice } from '../../components/Notice';
 import { NumberField } from '../../components/NumberField';
@@ -9,6 +8,7 @@ import { useSettings } from '../../state/SettingsContext';
 import { STATE_OPTIONS } from '../../states';
 import '../../components/ProblemsNotice.css';
 import { BillFilesCard } from './BillFilesCard';
+import { CareCards } from './CareCards';
 
 const PREFIX = /^[A-Z0-9-]{1,5}$/;
 const prefixProblem = (prefix: string) => (PREFIX.test(prefix) ? null : '1 to 5 capital letters or digits');
@@ -64,9 +64,7 @@ export function DetailsTab() {
         </div>
       </Card>
       <BillFilesCard />
-      <Card title="Backup" description="One file with everything: jobs, bills, customers, products and users. Keep one on a pen drive now and then, in a safe place.">
-        <LinkButton variant="secondary" href="/api/backup" download>Download a backup</LinkButton>
-      </Card>
+      <CareCards />
     </>
   );
 }
