@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
-import postgres from 'postgres';
+import pg from 'pg';
 import { makeExtraTables } from './extraTables';
 
 export type Row = Record<string, unknown>;
@@ -157,32 +157,66 @@ async function runMigrations(db: Db): Promise<void> {
   });
 }
 
-/** Supabase, or any other Postgres. */
+type Params = (string | number | boolean | null)[];
+
+/**
+ * Supabase, or any other Postgres. One request at a time on each connection, as Supabase's pooler
+ * can give the answer to one request to another if several are under way.
+ */
 export function connectPostgres(url: string): Db {
-  const isHere = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
-  const sql = postgres(url, {
-    // Supabase shares its connections between requests, so nothing may be kept on them.
-    prepare: false, max: 4, idle_timeout: 20, connect_timeout: 15, onnotice: () => {},
-    ssl: isHere ? false : 'require',
+  const address = new URL(url);
+  const isHere = ['localhost', '127.0.0.1'].includes(address.hostname);
+  // Decided here, whatever the address says.
+  address.searchParams.delete('sslmode');
+  const pool = new pg.Pool({
+    connectionString: address.href, max: 4, keepAlive: true, ssl: isHere ? false : { rejectUnauthorized: false },
+    idleTimeoutMillis: 20_000, connectionTimeoutMillis: 15_000,
+    // A connection that went silent is given up, and a new one is made.
+    query_timeout: 60_000,
   });
-  const wrap = (on: Pick<postgres.Sql, 'unsafe'>, transaction?: Db['transaction']): Db => {
-    const db: Db = {
-      query: async <T>(text: string, params: (string | number | boolean | null)[] = []) =>
-        [...(await on.unsafe(text, params))] as unknown as T[],
-      transaction: transaction ?? ((work) => work(db)),
-      close: () => sql.end({ timeout: 5 }),
-    };
-    return db;
+  // One that breaks while nobody uses it is replaced the next time. Without this, it would stop the server.
+  pool.on('error', (error) => console.error('A connection to the database was lost:', error.message));
+
+  return {
+    query: async <T>(text: string, params: Params = []) => (await pool.query(text, params)).rows as T[],
+    transaction: async (work) => {
+      const client = await pool.connect();
+      // Lost while it waits between two requests. The next one fails and says so.
+      const ignore = () => {};
+      client.on('error', ignore);
+      // Those that are asked for together wait for each other.
+      let last: Promise<unknown> = Promise.resolve();
+      const run = (text: string, params: Params = []) => {
+        const next = last.then(() => client.query(text, params));
+        last = next.catch(() => {});
+        return next;
+      };
+      const tx: Db = {
+        query: async <T>(text: string, params?: Params) => (await run(text, params)).rows as T[],
+        transaction: (inner) => inner(tx),
+        close: () => pool.end(),
+      };
+      let isBroken = false;
+      try {
+        await run('BEGIN');
+        await run(LIMITS);
+        await run(LOCK);
+        const result = await work(tx);
+        await run('COMMIT');
+        return result;
+      } catch (error) {
+        // If it can't be taken back here, closing the connection does it.
+        await run('ROLLBACK').catch(() => {
+          isBroken = true;
+        });
+        throw error;
+      } finally {
+        client.off('error', ignore);
+        client.release(isBroken);
+      }
+    },
+    close: () => pool.end(),
   };
-  return wrap(sql, async (work) => {
-    let result!: Awaited<ReturnType<typeof work>>;
-    await sql.begin(async (tx) => {
-      await tx.unsafe(LIMITS);
-      await tx.unsafe(LOCK);
-      result = await work(wrap(tx));
-    });
-    return result;
-  });
 }
 
 /** For tests, and for trying the app without Supabase. */
