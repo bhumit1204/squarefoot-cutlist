@@ -10,6 +10,7 @@ import { openFiles } from './files';
 import { backUpOnline } from './onlineBackup';
 import { DATA_FOLDER, openDb, WEB_FOLDER } from './open';
 import { readWebFiles } from './webFiles';
+import { openWhatsApp } from './whatsapp';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -42,7 +43,7 @@ export async function openApp({ withWeb }: { withWeb: boolean }) {
   void makeBackups();
   setInterval(makeBackups, HOUR_MS).unref();
 
-  const app = createApp(db, { addressOf, secure: false, files, notify, isLocal: (c) => isThisComputer(addressOf(c)) });
+  const app = createApp(db, { addressOf, secure: false, files, notify, whatsApp: openWhatsApp(process.env), isLocal: (c) => isThisComputer(addressOf(c)) });
   if (withWeb) {
     if (!existsSync(join(WEB_FOLDER, 'index.html'))) {
       console.error('The web app isn’t built yet. Run: pnpm start');

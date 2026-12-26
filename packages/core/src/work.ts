@@ -28,6 +28,8 @@ export interface WorkJob extends WorkChoice, WorkFacts {
   /** Only for those who may see it. */
   customerPhone: string;
   products: number;
+  /** The last message about how far it is didn't reach the customer. */
+  notTold: boolean;
 }
 
 /** The stage a job has reached without anybody choosing one. */

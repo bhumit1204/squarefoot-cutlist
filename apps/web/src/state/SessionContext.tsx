@@ -1,4 +1,4 @@
-import { can, JOB_RIGHTS, type Order, type Right, type SessionInfo, type StartData, type User } from '@squarefoot/core';
+import { can, JOB_RIGHTS, type Order, type Right, type SessionInfo, type StartData, type ToldStage, type User } from '@squarefoot/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { LoginPage } from '../pages/login/LoginPage';
@@ -23,6 +23,9 @@ interface Session {
   /** Whether they have at least one of these rights. The server checks it as well. */
   can: (...anyOf: Right[]) => boolean;
   logOut: () => Promise<void>;
+  /** The stages that customers hear about by themselves. null if WhatsApp isn't connected. */
+  toldStages: ToldStage[] | null;
+  setToldStages: (stages: ToldStage[]) => void;
 }
 const SessionContext = createContext<Session | null>(null);
 
@@ -45,13 +48,17 @@ async function loadStart(): Promise<StartState> {
 /** Shows the app only to someone who is logged in, with everything it needs loaded. */
 export function SessionGate({ children }: { children: (start: StartState) => ReactNode }) {
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [toldStages, setToldStages] = useState<ToldStage[] | null>(null);
   const { status: saving } = useSaveState();
 
   const load = useCallback(async () => {
     try {
       const { user, needsSetup, canSetUp } = await api<SessionInfo>('GET', '/session');
       if (needsSetup) return setState({ status: 'setup', canSetUp });
-      setState(user ? { status: 'ready', start: await loadStart() } : { status: 'login' });
+      if (!user) return setState({ status: 'login' });
+      const start = await loadStart();
+      setToldStages(start.whatsApp?.stages ?? null);
+      setState({ status: 'ready', start });
     } catch (error) {
       setState({ status: 'failed', message: messageOf(error) });
     }
@@ -70,7 +77,7 @@ export function SessionGate({ children }: { children: (start: StartState) => Rea
   const user = state.status === 'ready' ? state.start.user : null;
   const session = useMemo<Session | null>(
     () => user && {
-      user, isOwner: user.role === 'owner', can: (...anyOf) => can(user, ...anyOf),
+      toldStages, setToldStages, user, isOwner: user.role === 'owner', can: (...anyOf) => can(user, ...anyOf),
       logOut: async () => {
         if (!(await saveQueue.flush()) && !window.confirm('Some changes aren’t saved yet. Log out and lose them?')) return;
         await api('POST', '/logout', {});
@@ -79,7 +86,7 @@ export function SessionGate({ children }: { children: (start: StartState) => Rea
         window.location.reload();
       },
     },
-    [user],
+    [user, toldStages],
   );
 
   switch (state.status) {

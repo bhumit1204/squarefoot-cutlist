@@ -1,6 +1,7 @@
-import { followUpMessage, reachedStage, readyMessage, STAGES, type WorkChoice, type WorkJob } from '@squarefoot/core';
+import { followUpMessage, isToldStage, reachedStage, readyMessage, STAGES, type WorkChoice, type WorkJob } from '@squarefoot/core';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
 import { Field } from '../../components/Field';
 import { MessageDialog } from '../../components/MessageDialog';
@@ -15,17 +16,19 @@ import { useAction } from '../../state/useAction';
 import { STAGE_NAMES } from './stages';
 
 /** How far one job is, when it was promised, and a note. */
-export function WorkDialog({ job, onSave, onClose }: { job: WorkJob; onSave: (changes: WorkChoice) => Promise<void>; onClose: () => void }) {
+export function WorkDialog({ job, onSave, onClose }: { job: WorkJob; onSave: (changes: WorkChoice & { quiet: boolean }) => Promise<void>; onClose: () => void }) {
   const { openJob } = useJob();
-  const { can } = useSession();
+  const { can, toldStages } = useSession();
   const { company } = useSettings().settings;
   const canOpen = useCanOpen();
   const jobPage = JOB_PAGES.find((page) => canOpen(page.id));
   const [stage, setStage] = useState(job.stage);
   const [dueOn, setDueOn] = useState(job.dueOn ?? '');
   const [note, setNote] = useState(job.note);
+  const [tells, setTells] = useState(true);
   const [writing, setWriting] = useState(false);
   const { busy, error, run } = useAction();
+  const canTell = STAGES.indexOf(stage) > STAGES.indexOf(job.stage) && isToldStage(stage) && toldStages?.includes(stage);
   // Those before it can't be chosen, as the job is further already.
   const options = STAGES.slice(STAGES.indexOf(reachedStage(job))).map((value) => ({ value, label: STAGE_NAMES[value] }));
 
@@ -46,7 +49,7 @@ export function WorkDialog({ job, onSave, onClose }: { job: WorkJob; onSave: (ch
           {jobPage && <Button disabled={busy} onClick={() => void run(async () => { await openJob(job.id); goTo(jobPage.id); })}>Open the job</Button>}
           {(job.stage === 'quoted' || job.stage === 'ready') && can('jobs', 'quotations', 'bills') && <Button onClick={() => setWriting(true)}>Write to customer</Button>}
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { await onSave({ stage, dueOn: dueOn || null, note }); onClose(); })}>Save</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { await onSave({ stage, dueOn: dueOn || null, note, quiet: !tells }); onClose(); })}>Save</Button>
         </>
       }
     >
@@ -56,6 +59,8 @@ export function WorkDialog({ job, onSave, onClose }: { job: WorkJob; onSave: (ch
           {(control) => <input {...control} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />}
         </Field>
       </div>
+      {canTell && <Checkbox label="Tell the customer on WhatsApp" checked={tells} onChange={setTells} />}
+      {job.notTold && <Notice tone="warning">The last WhatsApp message about this job didn’t reach the customer. The owner sees why under My company, WhatsApp.</Notice>}
       <TextField label="Note" hint="For everyone who works on it. It isn’t printed." rows={2} value={note} onChange={setNote} />
       {error && <Notice tone="error">{error}.</Notice>}
     </Dialog>

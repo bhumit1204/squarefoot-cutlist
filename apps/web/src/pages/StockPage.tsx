@@ -1,4 +1,4 @@
-import { type OffcutInStock, type SheetStock, type Stock, type StockMove, type StockMoveInput } from '@squarefoot/core';
+import { isLow, type OffcutInStock, type SheetStock, type Stock, type StockMove, type StockMoveInput } from '@squarefoot/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -11,9 +11,10 @@ import { Tabs } from '../components/Tabs';
 import { dateAndTime } from '../format';
 import { goTo, usePagePart } from '../routes';
 import { api, messageOf } from '../state/api';
+import { useSession } from '../state/SessionContext';
 import { useAction } from '../state/useAction';
 import { useUnits } from '../state/useUnits';
-import { OffcutDialog, StockDialog } from './stock/StockDialogs';
+import { LevelDialog, OffcutDialog, StockDialog } from './stock/StockDialogs';
 
 /** Whole sheets, leftovers, and what happened to them. */
 export function StockPage() {
@@ -49,25 +50,34 @@ export function StockPage() {
 const SHEET_COLUMNS: Column[] = [{ label: 'Board or sunmica', size: 'wide' }, { label: 'In stock', numeric: true }, { label: 'Actions', hideLabel: true }];
 
 function Sheets({ sheets, onChanged }: { sheets: SheetStock[]; onChanged: () => void }) {
+  const { isOwner } = useSession();
   const [open, setOpen] = useState<{ sheet: SheetStock; kind: StockMoveInput['kind'] } | null>(null);
+  const [levelOf, setLevelOf] = useState<SheetStock | null>(null);
+  const low = sheets.filter(isLow);
   return (
     <Card title="Sheets" description="Enter what you buy. If a number is wrong, count the sheets and correct it.">
-      <DataTable caption="Sheets in stock" columns={SHEET_COLUMNS} lined>
-        {sheets.map((sheet) => (
-          <tr key={sheet.materialId}>
-            <td>{sheet.name}</td>
-            <td className="data-table__cell--numeric">
-              {sheet.sheets < 0 ? <Badge tone="warning">{sheet.sheets}, please count</Badge> : <strong>{sheet.sheets}</strong>}
-            </td>
-            <td className="data-table__cell--numeric">
-              <div className="row row--end">
-                <Button aria-label={`Bought: ${sheet.name}`} onClick={() => setOpen({ sheet, kind: 'bought' })}>Bought</Button>
-                <Button aria-label={`Correct: ${sheet.name}`} onClick={() => setOpen({ sheet, kind: 'counted' })}>Correct</Button>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </DataTable>
+      <div className="stack">
+        {low.length > 0 && <Notice tone="warning">Time to buy: {low.map((s) => s.name).join('; ')}.</Notice>}
+        <DataTable caption="Sheets in stock" columns={SHEET_COLUMNS} lined>
+          {sheets.map((sheet) => (
+            <tr key={sheet.materialId}>
+              <td>{sheet.name}{sheet.warnBelow !== undefined && <><br />Low below {sheet.warnBelow}</>}</td>
+              <td className="data-table__cell--numeric">
+                {sheet.sheets < 0 ? <Badge tone="warning">{sheet.sheets}, please count</Badge> : <strong>{sheet.sheets}</strong>}
+                {sheet.sheets >= 0 && isLow(sheet) && <> <Badge tone="warning">Low</Badge></>}
+              </td>
+              <td className="data-table__cell--numeric">
+                <div className="row row--end">
+                  {isOwner && <Button aria-label={`Alert: ${sheet.name}`} onClick={() => setLevelOf(sheet)}>Alert</Button>}
+                  <Button aria-label={`Bought: ${sheet.name}`} onClick={() => setOpen({ sheet, kind: 'bought' })}>Bought</Button>
+                  <Button aria-label={`Correct: ${sheet.name}`} onClick={() => setOpen({ sheet, kind: 'counted' })}>Correct</Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      </div>
+      {levelOf && <LevelDialog sheet={levelOf} onClose={() => setLevelOf(null)} onSaved={onChanged} />}
       {open && <StockDialog sheet={open.sheet} kind={open.kind} onClose={() => setOpen(null)} onSaved={onChanged} />}
     </Card>
   );

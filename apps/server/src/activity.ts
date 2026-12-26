@@ -1,6 +1,7 @@
 import { indianDate, reachedStage, type ActivityEntry, type User, type WorkJob } from '@squarefoot/core';
 import { createMiddleware } from 'hono/factory';
 import type { Db, Row } from './db';
+import { readStock } from './stock';
 
 /** How long it is kept, and how much the owner sees */
 const DAYS_KEPT = 400;
@@ -42,6 +43,14 @@ const KINDS: Kind[] = [
     tell: ({ reply: r }) => (Date.now() - Date.parse(String(r.createdAt)) > 60_000 ? null
       : `made ${r.kind} ${r.number}${Number(r.revision) > 1 ? ` (revision ${r.revision})` : ''} for ${r.customerName}, ${rupees(r.total)}`),
   },
+  {
+    method: 'POST', path: /^\/api\/documents\/([^/]+)\/send$/,
+    tell: async ({ id, reply }, db) => {
+      const [d] = await db.query('SELECT kind, number FROM squarefoot.documents WHERE id = $1', [id]);
+      return `${reply.status === 'failed' ? 'could not send' : 'sent'} ${d?.kind} ${d?.number} to ${reply.name} on WhatsApp`;
+    },
+  },
+  { method: 'PUT', path: /^\/api\/messages\/options$/, daily: true, tell: () => 'changed which WhatsApp messages go out' },
   { method: 'POST', path: /^\/api\/documents\/([^/]+)\/cancel$/, tell: ({ reply, sent }) => `cancelled bill ${reply.number}: ${sent.reason}` },
   {
     method: 'POST', path: /^\/api\/payments$/,
@@ -63,6 +72,13 @@ const KINDS: Kind[] = [
     tell: async ({ sent }, db) => {
       const [move] = await db.query('SELECT name FROM squarefoot."stockMoves" WHERE id = $1', [String(sent.id)]);
       return sent.kind === 'bought' ? `added ${sent.sheets} sheets of ${move?.name}` : `counted ${sent.sheets} sheets of ${move?.name}`;
+    },
+  },
+  {
+    method: 'PUT', path: /^\/api\/stock\/levels\/([^/]+)$/,
+    tell: async ({ id, sent }, db) => {
+      const name = (await readStock(db)).sheets.find((s) => s.materialId === id)?.name;
+      return sent.warnBelow === null ? `took off the low stock number of ${name}` : `set ${name} to be low below ${sent.warnBelow}`;
     },
   },
   {

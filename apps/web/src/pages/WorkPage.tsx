@@ -14,6 +14,7 @@ import { TextField } from '../components/TextField';
 import { longDate } from '../format';
 import { goTo, usePagePart } from '../routes';
 import { api, messageOf } from '../state/api';
+import { useSession } from '../state/SessionContext';
 import { useAction } from '../state/useAction';
 import './WorkPage.css';
 import { STAGE_NAMES } from './work/stages';
@@ -22,6 +23,7 @@ import { WorkDialog } from './work/WorkDialog';
 const FINISHED: Column[] = [{ label: 'Job' }, { label: 'Customer', size: 'wide' }, { label: 'State' }, { label: 'Actions', hideLabel: true }];
 const FINISHED_SHOWN = 100;
 
+const listed = (names: string[]) => new Intl.ListFormat('en', { type: 'disjunction' }).format(names);
 const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const ATTENTION_TEXTS: Record<Attention['kind'], (days: number) => string> = {
   late: (days) => `${dayCount(days)} late`,
@@ -35,6 +37,7 @@ export function WorkPage() {
   const [failed, setFailed] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const { toldStages } = useSession();
   const { busy, error, run } = useAction();
   const showsFinished = usePagePart() === 'finished';
 
@@ -46,7 +49,7 @@ export function WorkPage() {
     return () => window.removeEventListener('focus', load);
   }, []);
 
-  const save = async (job: WorkJob, changes: Partial<WorkChoice>) => {
+  const save = async (job: WorkJob, changes: Partial<WorkChoice> & { quiet?: boolean }) => {
     const saved = await api<WorkJob>('PUT', `/work/${job.id}`, { stage: job.stage, dueOn: job.dueOn, note: job.note, ...changes });
     setJobs((list) => list!.map((j) => (j.id === saved.id ? saved : j)));
   };
@@ -60,7 +63,7 @@ export function WorkPage() {
 
   return (
     <>
-      <PageHeader title="Work" description="How far every job is, and what was promised. Jobs move on by themselves with a quotation, a bill, a payment or when they are cut." />
+      <PageHeader title="Work" description={`How far every job is, and what was promised. Jobs move on by themselves with a quotation, a bill, a payment or when they are cut.${toldStages?.length ? ` The customer hears on WhatsApp when a job is ${listed(toldStages.map((s) => STAGE_NAMES[s].toLowerCase()))}.` : ''}`} />
       {(failed || error) && <Notice tone="error">{failed ?? error}.</Notice>}
       {!jobs && !failed && <p role="status">Loading…</p>}
       {jobs?.length === 0 && <EmptyState title="No jobs yet">Every job you make is shown here.</EmptyState>}
@@ -113,6 +116,7 @@ function Column({ stage, jobs, today, busy, onOpen, onNext }: {
                 <span className="work__customer">{job.customerName || 'No customer yet'}</span>
                 {attention ? <Badge tone={attention.kind === 'late' ? 'error' : 'warning'}>{ATTENTION_TEXTS[attention.kind](attention.days)}</Badge>
                   : job.dueOn && <span className="work__detail">Due {longDate(job.dueOn, 'short')}</span>}
+                {job.notTold && <Badge tone="warning">Customer not told</Badge>}
                 {job.note && <span className="work__detail">{job.note}</span>}
               </button>
               <button type="button" className="work__next" disabled={busy} aria-label={`Mark ${job.number} as ${STAGE_NAMES[next].toLowerCase()}`} onClick={() => onNext(job, next)}>

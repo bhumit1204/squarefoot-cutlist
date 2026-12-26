@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { connectPostgres, migrate } from './db';
 import { openNotify, reportError } from './errorReports';
 import { openFiles } from './files';
+import { openWhatsApp } from './whatsapp';
 
 /** The server on Vercel. It has no computer of its own, so everything is in Supabase. */
 async function start() {
@@ -19,6 +20,7 @@ async function start() {
     secure: true,
     files: openFiles(process.env),
     notify: openNotify(process.env),
+    whatsApp: openWhatsApp(process.env),
     nightSecret: process.env.CRON_SECRET,
   });
 }

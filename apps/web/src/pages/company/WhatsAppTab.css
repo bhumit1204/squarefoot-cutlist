@@ -1,0 +1,18 @@
+.whatsapp__stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.whatsapp__text {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.whatsapp__name {
+  overflow-wrap: anywhere;
+}
+
+.whatsapp__error {
+  color: var(--color-error);
+}

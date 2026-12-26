@@ -185,6 +185,8 @@ export interface Customer extends BaseRecord {
   stateCode: string;
   /** For a business customer. */
   gstin?: string;
+  /** Doesn't want messages about how far a job is. */
+  noUpdates?: boolean;
 }
 
 /**

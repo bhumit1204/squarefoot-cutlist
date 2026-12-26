@@ -10,7 +10,8 @@ export async function listWork(db: Db, user: User, id?: string): Promise<WorkJob
        (SELECT max(date) FROM squarefoot.documents d WHERE d."jobId" = jobs.id AND d.kind = 'quotation' AND NOT d.demo) AS "quotedOn",
        EXISTS (SELECT 1 FROM squarefoot.documents d WHERE d."jobId" = jobs.id AND d.kind = 'bill' AND NOT d.demo AND d."cancelledAt" IS NULL)
          OR EXISTS (SELECT 1 FROM squarefoot.payments p WHERE p."jobId" = jobs.id AND p.kind = 'received' AND p."cancelledAt" IS NULL) AS "isOrdered",
-       EXISTS (SELECT 1 FROM squarefoot.cuts WHERE cuts."jobId" = jobs.id) AS "isCut"
+       EXISTS (SELECT 1 FROM squarefoot.cuts WHERE cuts."jobId" = jobs.id) AS "isCut",
+       (SELECT status FROM squarefoot.messages m WHERE m."jobId" = jobs.id AND m.kind = 'stage' ORDER BY m.seq DESC LIMIT 1) AS told
      FROM squarefoot.jobs LEFT JOIN squarefoot.customers ON customers.id = jobs."customerId"
        LEFT JOIN squarefoot."jobStages" chosen ON chosen."jobId" = jobs.id
      ${id ? 'WHERE jobs.id = $1' : ''} ORDER BY jobs."updatedAt" DESC`, id ? [id] : [],
@@ -22,7 +23,7 @@ export async function listWork(db: Db, user: User, id?: string): Promise<WorkJob
     return {
       id: row.id as string, number: row.number as string, products: row.products as number,
       customerName: customer?.name ?? '', customerPhone: seesPhone ? (customer?.phone ?? '') : '',
-      stage: stageOf((row.stage as Stage | null) ?? undefined, facts), dueOn: row.dueOn as string | null, note: (row.note as string | null) ?? '', ...facts,
+      stage: stageOf((row.stage as Stage | null) ?? undefined, facts), dueOn: row.dueOn as string | null, note: (row.note as string | null) ?? '', notTold: row.told === 'failed', ...facts,
     };
   });
 }

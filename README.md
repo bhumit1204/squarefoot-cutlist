@@ -101,6 +101,39 @@ The files are named by financial year and number: `bills/26-27/SFI-26-27-0001.pd
 - To go back to one, download it in the Cloudflare dashboard and use `pnpm restore-backup` with a new, empty database. Try this once before you rely on it.
 - They have all customers, bills and logins in them, though no readable passwords. Keep the bucket private.
 
+## WhatsApp: messages that go out by themselves
+
+Without this, **Send** and **Remind** open WhatsApp with the message written, for free. Connected to Meta's WhatsApp Cloud API, the app also:
+
+- sends a quotation or bill with its PDF, when you press **Send on WhatsApp**
+- tells the customer when a job is confirmed, being made, ready or delivered
+- tells you when a board or sunmica is low
+
+**What it costs:** Meta charges for each of these messages, as the business starts them. The 1,000 free messages a month are only for answers within 24 hours after a customer wrote. Look at Meta's price list for India before you start, and see the real amount in WhatsApp Manager.
+
+**To connect it**
+
+1. Take a phone number that isn't in use on WhatsApp or the WhatsApp Business app. The number you chat from can't be used for both this way.
+2. On developers.facebook.com, make an app of the type **Business** and add **WhatsApp** to it, with your business account. Add the number there, and copy its **Phone number ID**. That isn't the phone number itself.
+3. In Meta's Business settings, under **System users**, make one, give it the app and the WhatsApp account, and make a token with the permission `whatsapp_business_messaging` that doesn't expire. The token on the first page at Meta only works for a day.
+4. In WhatsApp Manager, add a payment method.
+5. Make the four texts listed under **My company → WhatsApp** as message templates, with the same names and texts, category **Utility** and language **English**. Wait until Meta has approved them. This can take a day.
+6. Put `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` in `.env`, and in Vercel under **Environment Variables**. Restart the app, or deploy again. Never put the token anywhere else.
+7. Under **My company → WhatsApp**, enter your own number, press **Send me a test**, and then switch on what should go out.
+
+**To see what arrived**, for an app on Vercel: add `WHATSAPP_APP_SECRET`, from the app's basic settings at Meta. The WhatsApp tab then shows the two values to enter at Meta. After that, messages are marked as arrived or read, and answers of customers are listed there too. Nobody is alerted to an answer, and the app can't reply, so the texts ask customers to call. Without this, "Sent" only means that WhatsApp took the message.
+
+**Good to know**
+
+- Nothing goes out by itself until you switch it on. Each stage of a job is told once, and only when a job moves forward from then on. A job that isn't ordered is never told.
+- In a job on the Work screen, **Tell the customer on WhatsApp** can be taken off for that one time. Customers have to agree to such messages. For those who don't, take off the tick at the customer.
+- If a message fails, the job, bill or payment is saved all the same. The Work screen shows **Customer not told**, and the WhatsApp tab says why and can try again.
+- Low stock is one message for everything that became low. It comes again only after the stock was filled up. Hardware and edge band aren't counted in stock, so there are no alerts for them.
+- A new account at Meta may only write to a limited number of people a day.
+- With the token in it, a copy of the app writes to real customers too. Leave it out when you try things.
+
+The texts are in `packages/core/src/whatsapp.ts`. If one is changed, Meta has to approve it again.
+
 ## Errors in the app
 
 When something in the app itself breaks, it is kept under **My company → Errors in the app**, for the owner. To also get a message, put the address of a channel in `ERROR_WEBHOOK_URL`, in `.env` and in Vercel. **Send a test message** tries it.
@@ -116,7 +149,7 @@ A report has the kind of error, the screen and the lines of code. Names, phone n
 Do the Supabase steps first and make the owner's login from your computer, as nobody can do that over the internet.
 
 1. On vercel.com, import this GitHub repository. Leave the build settings as they are: they come from `vercel.json`.
-2. Under **Environment Variables**, add `DATABASE_URL` with the same address as in `.env`. Add the values for R2, `CRON_SECRET` and `ERROR_WEBHOOK_URL` too if you use them.
+2. Under **Environment Variables**, add `DATABASE_URL` with the same address as in `.env`. Add the values for R2, WhatsApp, `CRON_SECRET` and `ERROR_WEBHOOK_URL` too if you use them.
 3. Deploy, and open the address Vercel shows. Every push to `main` updates it.
 
 `pnpm build:vercel` makes what Vercel hosts, in `.vercel/output`: the web app as files, and the server as one function in Mumbai. Sheets are laid out in the browser. The server only does so to check the amounts when a quotation or bill is saved. Vercel's free plan is only for non-commercial use.
@@ -143,6 +176,8 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 - [x] l. Empty start, payments, stock and offcuts, reports, PDFs of bills
 - [x] m. Backups online every day, reports of errors, installer for Windows
 - [x] n. Work screen, Find, WhatsApp messages, UPI code and activity list
+- [x] o. Purchase list, guided setup and import from Excel
+- [x] p. Low stock, and WhatsApp messages by themselves
 
 ## Getting around
 
@@ -255,7 +290,7 @@ Every saved bill, quotation and payment, to find by number, customer, phone or j
 
 **Download PDF** gives any bill or quotation as a PDF with the same figures. Quotations show a drawing of each product and bills don't, on screen and in the PDF. Its font has English and Hindi. Other Indian scripts show as empty boxes there, while **Print or save PDF** shows them all.
 
-**Send** on a bill or quotation, and **Remind** under Dues, write a message to the customer and open WhatsApp with it. Change it first if you like. Nothing goes out before you press send in WhatsApp. The PDF has to be attached there, or use **Share the PDF** on devices that can. This is free and needs no account besides WhatsApp.
+**Send** on a bill or quotation, and **Remind** under Dues, write a message to the customer and open WhatsApp with it. Change it first if you like. Nothing goes out before you press send in WhatsApp. The PDF has to be attached there, or use **Share the PDF** on devices that can. This is free and needs no account besides WhatsApp. If WhatsApp is connected, **Send** sends it with the PDF straight away, and **Write it myself** still does it this way.
 
 **Show UPI code** on a bill that isn't paid shows a QR code with the exact amount, for the customer to scan. It needs a UPI ID under My company. The app isn't told when it is paid, so record the payment as usual.
 
@@ -315,6 +350,7 @@ The rules are in `excelLists.ts`. The file never leaves the browser; only the ch
 - **Mark as cut** on the Sheet layout screen takes the sheets of a job out of stock and adds its usable offcuts. **Not cut after all** puts everything back, as long as none of those offcuts has been used for another job.
 - The Sheet layout screen shows what is short, and offers the offcuts that fit the job. The chosen ones are filled first. The price for the customer doesn't change, as it always counts whole sheets.
 - If more is cut than there was, the number goes below 0 and asks to be counted.
+- **Alert** is where the owner sets, for each board and sunmica, from when on it is low. With fewer sheets than that, it is marked **Low** and listed at the top as time to buy. The owner can also get a WhatsApp message.
 
 ## Reports screen
 

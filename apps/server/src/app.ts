@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   can, indianDate, JOB_RIGHTS, priceJob, type CatalogueItem, type Customer, type MaterialUsage, type Order, type PricingMode, type Right,
-  startSettings, type SessionInfo, type Settings, type StartData, type User, type WorkChoice,
+  startSettings, type MessageOptions, type SessionInfo, type Settings, type StartData, type User, type WorkChoice,
 } from '@squarefoot/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -19,6 +19,7 @@ import { addPayment, cancelPayment, listPayments, paidFor, readPayment } from '.
 import { clearErrors, describe, listErrors, reportError, type Notify } from './errorReports';
 import type { FileStore } from './files';
 import { backUpOnline, lastOnlineBackup } from './onlineBackup';
+import { messagesInfo, messagesOf, readOptions, receiveReport, saveLevel, saveOptions, sendAgain, sendDocument, sendTest, tellingStage, tellLowStock } from './messages';
 import { Problem } from './problem';
 import { readReport } from './reports';
 import { addOffcut, changeStock, listMoves, markAsCut, readCut, readStock, removeOffcut, undoCut } from './stock';
@@ -26,6 +27,7 @@ import {
   addUser, changeUser, customersFor, deleteCatalogueItem, deleteCustomer, deleteUser, findUser, hasUsers, isOrder, listCatalogue, listCustomers, listJobs,
   listUsers, orderFor, readJob, readSettings, saveCatalogueItem, saveCustomer, saveJob, saveSettings, settingsFor, withRates,
 } from './store';
+import type { WhatsApp } from './whatsapp';
 import { listWork, saveWork } from './work';
 
 const COOKIE = 'squarefoot';
@@ -51,11 +53,13 @@ export interface AppOptions {
   notify?: Notify | null;
   /** What Vercel sends along when it starts the work of the night. */
   nightSecret?: string | undefined;
+  /** Sends messages by itself. null or left out if it isn't connected. */
+  whatsApp?: WhatsApp | null;
 }
 
 type Env = { Variables: { user: User } };
 
-export function createApp(db: Db, { isLocal, addressOf, secure, files = null, notify = null, nightSecret }: AppOptions) {
+export function createApp(db: Db, { isLocal, addressOf, secure, files = null, notify = null, nightSecret, whatsApp = null }: AppOptions) {
   const app = new Hono<Env>();
   /** Checked when the login name doesn't exist, so that it takes just as long. */
   const nobody = hashPassword(randomUUID());
@@ -171,6 +175,18 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     return c.json({ ok: true });
   });
 
+  /** Meta asks once whether this is the right place. */
+  app.get('/api/whatsapp', (c) => {
+    const token = whatsApp?.verifyToken;
+    if (!token || c.req.query('hub.verify_token') !== token) throw new Problem(403, 'Only Meta uses this');
+    return c.text(c.req.query('hub.challenge') ?? '');
+  });
+  app.post('/api/whatsapp', async (c) => {
+    const body = await c.req.text();
+    if (!whatsApp?.isFromMeta(body, c.req.header('x-hub-signature-256') ?? '')) throw new Problem(403, 'Only Meta uses this');
+    return (await receiveReport(db, JSON.parse(body))) ? c.json({ ok: true }) : c.json({ error: 'Try again in a moment' }, 503);
+  });
+
   // For everyone who is logged in
 
   app.use('/api/*', async (c, next) => {
@@ -191,6 +207,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
       customers: can(user, ...JOB_RIGHTS) ? customersFor(user, customers) : [],
       jobs: can(user, ...JOB_RIGHTS, 'payments') ? jobs : [],
       catalogue: can(user, 'jobs', 'products') ? catalogue : [],
+      ...(whatsApp && { whatsApp: { stages: (await readOptions(db)).stages } }),
     } satisfies StartData);
   });
 
@@ -212,6 +229,12 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     await reportError(db, notify, error, `page ${typeof page === 'string' && /^[a-z-]{1,30}$/.test(page) ? page : 'unknown'}`);
     return c.json({ ok: true });
   });
+
+  const reportMessage = (error: unknown) => reportError(db, notify, error, 'WhatsApp message');
+  /** Tells the customer if this brings the job further. */
+  const telling = <T>(c: Context<Env>, jobId: unknown, work: () => Promise<T>) => tellingStage(db, whatsApp, jobId, c.get('user'), work, reportMessage);
+  /** The stock was changed already, so trouble with the message doesn't matter for it. */
+  const checkStock = () => tellLowStock(db, whatsApp).catch(reportMessage);
 
   /** For someone with at least one of these rights. */
   const needs = (...anyOf: Right[]) => createMiddleware<Env>(async (c, next) => {
@@ -260,9 +283,15 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     return c.body(file as Uint8Array<ArrayBuffer>);
   });
   app.post('/api/documents', async (c) => {
-    const saved = await issueDocument(db, c.get('user'), await c.req.json(), new Date());
+    const input = await c.req.json<Parameters<typeof issueDocument>[2]>();
+    const saved = await telling(c, input.jobId, () => issueDocument(db, c.get('user'), input, new Date()));
     if (saved.kind === 'bill') await storeBills(db, files, 1);
     return c.json(saved);
+  });
+  app.get('/api/documents/:id/messages', async (c) => c.json(await messagesOf(db, c.get('user'), c.req.param('id'))));
+  app.post('/api/documents/:id/send', async (c) => {
+    const { id } = await c.req.json<{ id: unknown }>();
+    return c.json(await sendDocument(db, whatsApp, c.get('user'), c.req.param('id'), id));
   });
   app.post('/api/documents/:id/cancel', needs('cancelBills'), async (c) => {
     const { reason } = await c.req.json<{ reason: unknown }>();
@@ -275,12 +304,16 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
   app.get('/api/jobs/:id/paid', needs('bills', 'payments'), async (c) => c.json({ paid: await paidFor(db, c.req.param('id')) }));
   app.get('/api/payments', needs('payments'), async (c) => c.json(await listPayments(db)));
   app.get('/api/payments/:id', needs('payments'), async (c) => c.json(await readPayment(db, c.req.param('id'))));
-  app.post('/api/payments', needs('payments'), async (c) => c.json(await addPayment(db, c.get('user'), await c.req.json(), new Date())));
+  app.post('/api/payments', needs('payments'), async (c) => {
+    const input = await c.req.json<Parameters<typeof addPayment>[2]>();
+    return c.json(await telling(c, input.jobId, () => addPayment(db, c.get('user'), input, new Date())));
+  });
 
   app.get('/api/stock', needs('stock', 'cutting'), async (c) => c.json(await readStock(db)));
   app.get('/api/stock/moves', needs('stock'), async (c) => c.json(await listMoves(db)));
   app.post('/api/stock/moves', needs('stock'), async (c) => {
     await changeStock(db, c.get('user'), await c.req.json());
+    await checkStock();
     return c.json({ ok: true });
   });
   app.post('/api/stock/offcuts', needs('stock'), async (c) => {
@@ -294,17 +327,28 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
   app.get('/api/jobs/:id/cut', needs('cutting'), async (c) => c.json({ cut: await readCut(db, c.req.param('id')) }));
   app.post('/api/jobs/:id/cut', needs('cutting'), async (c) => {
     const { version } = await c.req.json<{ version: number }>();
-    return c.json({ cut: await markAsCut(db, c.get('user'), c.req.param('id'), version) });
+    const id = c.req.param('id');
+    const cut = await telling(c, id, () => markAsCut(db, c.get('user'), id, version));
+    await checkStock();
+    return c.json({ cut });
   });
   app.delete('/api/jobs/:id/cut', needs('cutting'), async (c) => {
     await undoCut(db, c.get('user'), c.req.param('id'));
+    await checkStock();
     return c.json({ ok: true });
   });
 
   const seesWork = needs('jobs', 'cutting', 'quotations', 'bills');
   app.get('/api/work', seesWork, async (c) => c.json(await listWork(db, c.get('user'))));
-  app.put('/api/work/:id', seesWork, async (c) =>
-    c.json(await saveWork(db, c.get('user'), c.req.param('id'), await c.req.json<WorkChoice>(), new Date())));
+  app.put('/api/work/:id', seesWork, async (c) => {
+    const [user, id] = [c.get('user'), c.req.param('id')];
+    const { quiet, ...choice } = await c.req.json<WorkChoice & { quiet?: boolean }>();
+    const save = () => saveWork(db, user, id, choice, new Date());
+    if (quiet) return c.json(await save());
+    await telling(c, id, save);
+    // Read again, to show whether the customer was told
+    return c.json((await listWork(db, user, id))[0]);
+  });
 
   // Only for the owner
 
@@ -312,7 +356,20 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     if (c.get('user').role !== 'owner') throw new Problem(403, 'Only the owner can do this');
     await next();
   };
-  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/import', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*', '/api/activity']) app.use(path, ownerOnly);
+  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/import', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*', '/api/activity', '/api/messages', '/api/messages/*', '/api/stock/levels/*']) app.use(path, ownerOnly);
+
+  app.put('/api/stock/levels/:id', async (c) => {
+    await saveLevel(db, c.req.param('id'), (await c.req.json<{ warnBelow: unknown }>()).warnBelow);
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/messages', async (c) => c.json(await messagesInfo(db, whatsApp)));
+  app.put('/api/messages/options', async (c) => {
+    await saveOptions(db, await c.req.json<MessageOptions>());
+    return c.json({ ok: true });
+  });
+  app.post('/api/messages/test', async (c) => c.json(await sendTest(db, whatsApp, c.get('user'))));
+  app.post('/api/messages/:id/again', async (c) => c.json(await sendAgain(db, whatsApp, c.req.param('id'))));
 
   app.get('/api/activity', async (c) => c.json(await listActivity(db)));
   app.get('/api/reports', async (c) => c.json(await readReport(db, c.get('user'), c.req.query('from'), c.req.query('to'))));

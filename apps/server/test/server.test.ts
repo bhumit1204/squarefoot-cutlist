@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   RIGHTS, saveProduct, startSettings, type DocumentSummary, type JobSummary, type Order, optimize, orderToCut, type JobCut, type Payment, type Report, type Right, type SavedDocument, type SavedPayment, type Stock,
-  type ActivityEntry, type StartData, type User, type WorkJob,
+  STAGE_UPDATES, whatsAppNumber, type ActivityEntry, type MessageOptions, type MessagesInfo, type SentMessage, type StartData, type User, type WorkJob,
 } from '@squarefoot/core';
 import { sampleCustomers, sampleOrder, sampleSettings } from '@squarefoot/core/samples';
 import { PGlite } from '@electric-sql/pglite';
@@ -18,6 +19,7 @@ import { issueDocument } from '../src/documents';
 import { describe, openNotify } from '../src/errorReports';
 import { backUpOnline } from '../src/onlineBackup';
 import { listUsers, saveCustomer, saveJob, saveSettings } from '../src/store';
+import { openWhatsApp } from '../src/whatsapp';
 
 const PASSWORD = 'correct horse';
 let db: Db;
@@ -883,4 +885,241 @@ test('an Excel import is saved as a whole, by the owner only', async () => {
   expect(after).toMatchObject({ settingsVersion: version + 1, settings: { margin: 1234 } });
   expect(after.customers.some((c) => c.name === 'From Excel')).toBe(true);
   expect((await owner<ActivityEntry[]>('GET', '/api/activity')).body[0]!.text).toBe('imported from Excel: prices and materials, 1 customer');
+});
+
+/** Meta's service, as far as the app uses it. */
+async function fakeWhatsApp() {
+  const seen: { path: string; auth: string; body: string }[] = [];
+  let errorCode: number | null = null;
+  const server = createServer((request, response) => {
+    const parts: Buffer[] = [];
+    request.on('data', (part: Buffer) => parts.push(part)).on('end', () => {
+      const path = request.url!;
+      seen.push({ path, auth: request.headers.authorization ?? '', body: Buffer.concat(parts).toString('latin1') });
+      const reply = errorCode !== null ? { error: { code: errorCode } } : path.endsWith('/media') ? { id: 'media1' } : { messages: [{ id: `wamid.${seen.length}` }] };
+      response.writeHead(errorCode !== null ? 400 : 200, { 'Content-Type': 'application/json' }).end(JSON.stringify(reply));
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const whatsApp = openWhatsApp({
+    WHATSAPP_TOKEN: 'token', WHATSAPP_PHONE_ID: '555', WHATSAPP_APP_SECRET: 'shh', WHATSAPP_ENDPOINT: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+  })!;
+  app = createApp(db, { isLocal: () => true, addressOf: () => 'test', secure: false, whatsApp });
+  type Sent = { to: string; template: { name: string; language: { code: string }; components: { type: string; parameters: { text?: string; document?: object }[] }[] } };
+  return {
+    seen, whatsApp, close: () => server.close(),
+    fail: (code: number | null) => void (errorCode = code),
+    /** The messages so far, without the uploads */
+    sent: () => seen.filter((s) => s.path.endsWith('/messages')).map((s) => {
+      const { to, template } = JSON.parse(Buffer.from(s.body, 'latin1').toString()) as Sent;
+      const values = (type: string) => template.components.find((c) => c.type === type)?.parameters;
+      return { to, name: template.name, language: template.language.code, values: values('body')!.map((p) => p.text), header: values('header') };
+    }),
+  };
+}
+const options = (who: Browser, changes: Partial<MessageOptions>) =>
+  who<{ error?: string }>('PUT', '/api/messages/options', { stages: [], stockAlerts: false, ownerPhone: '', ...changes });
+const messages = async (who: Browser) => (await who<MessagesInfo>('GET', '/api/messages')).body;
+const customer = { ...sampleCustomers.find((c) => c.id === sampleOrder.customerId)!, phone: '98765 43210' };
+
+test('a quotation and a bill go to the customer on WhatsApp, once per click', async () => {
+  const fake = await fakeWhatsApp();
+  try {
+    const owner = await withOwner();
+    await saveCustomer(db, customer);
+    const quotation = (await issue(owner, 'quotation', 1)).body;
+    const send = (who: Browser, documentId: string, id: string = crypto.randomUUID()) => who<SentMessage & { error?: string }>('POST', `/api/documents/${documentId}/send`, { id });
+    const id = crypto.randomUUID();
+    const first = await send(owner, quotation.id, id);
+    expect(first.body).toMatchObject({ id, status: 'sent', kind: 'quotation', name: customer.name });
+    expect((await send(owner, quotation.id, id)).body.id).toBe(id);
+    expect(fake.sent()).toEqual([{
+      to: whatsAppNumber(customer.phone), name: 'sf_quotation', language: 'en', values: [customer.name, quotation.number, '₹48,418'],
+      header: [{ type: 'document', document: { id: 'media1', filename: `${quotation.number.replaceAll('/', '-')}.pdf` } }],
+    }]);
+    expect(fake.seen[0]).toMatchObject({ path: '/555/media', auth: 'Bearer token' });
+    expect(fake.seen[0]!.body).toContain('%PDF-');
+
+    const bill = (await issue(owner, 'bill', 1)).body;
+    await pay(owner, { date: bill.date });
+    await send(owner, bill.id);
+    expect(fake.sent()[1]!.values).toEqual([customer.name, bill.number, '₹48,418', '₹38,418 is still to be paid']);
+    expect((await owner<SentMessage[]>('GET', `/api/documents/${bill.id}/messages`)).body).toHaveLength(1);
+
+    // Whoever can't open it can't send it.
+    const cutter = await withStaff(owner, ['cutting']);
+    expect((await send(cutter, bill.id)).status).toBeGreaterThanOrEqual(400);
+    expect((await cutter('GET', `/api/documents/${bill.id}/messages`)).status).toBeGreaterThanOrEqual(400);
+    expect((await cutter('GET', '/api/messages')).status).toBe(403);
+    expect((await cutter('PUT', '/api/messages/options', {})).status).toBe(403);
+
+    fake.fail(131042);
+    const failed = (await send(owner, bill.id)).body;
+    expect(failed).toMatchObject({ status: 'failed', error: expect.stringContaining('payment method') });
+    fake.fail(null);
+    await owner('POST', `/api/documents/${bill.id}/cancel`, { reason: 'Test' });
+    expect((await send(owner, bill.id)).body.error).toMatch('cancelled');
+    expect(await messages(owner)).toMatchObject({ on: true, thisMonth: 2 });
+
+    // An older revision stays where it is.
+    const { order } = await openJob(owner);
+    const now = await owner<{ version: number }>('PUT', `/api/jobs/${order.id}`, { order: { ...order, products: order.products.map((p) => ({ ...p, quantity: p.quantity + 1 })) }, version: 1 });
+    expect(now.status).toBe(200);
+    expect((await issue(owner, 'quotation', 2)).body.revision).toBe(2);
+    expect((await send(owner, quotation.id)).body.error).toMatch('newer revision');
+  } finally {
+    fake.close();
+  }
+});
+
+test('the customer hears of every stage once, and only of those that are switched on', async () => {
+  const fake = await fakeWhatsApp();
+  try {
+    const owner = await withOwner();
+    await saveCustomer(db, customer);
+    const job = `/api/work/${sampleOrder.id}`;
+    const move = (stage: string, more = {}) => owner<WorkJob>('PUT', job, { stage, dueOn: null, note: '', ...more });
+    // Nothing before the owner wants it
+    await move('confirmed');
+    expect(fake.sent()).toEqual([]);
+    expect((await options(owner, { stages: ['making', 'ready', 'delivered'] })).status).toBe(200);
+    // Only a note, so nothing new for the customer
+    await move('confirmed', { note: 'Call first' });
+    const cutter = await withStaff(owner, ['cutting']);
+    expect((await cutter('POST', `/api/jobs/${sampleOrder.id}/cut`, { version: 1 })).status).toBe(200);
+    expect(fake.sent()).toEqual([{ to: whatsAppNumber(customer.phone), name: 'sf_job_update', language: 'en', values: [customer.name, sampleOrder.number, STAGE_UPDATES.making], header: undefined }]);
+
+    // It doesn't arrive, and the job moves on all the same.
+    fake.fail(131026);
+    expect((await move('ready')).body).toMatchObject({ stage: 'ready', notTold: true });
+    fake.fail(null);
+    const [failed] = (await messages(owner)).messages;
+    expect(failed).toMatchObject({ status: 'failed', error: 'This number can’t be reached on WhatsApp', by: 'Owner' });
+    await owner('PUT', `/api/customers/${customer.id}`, { ...customer, phone: '98200 11111' });
+    expect((await owner<SentMessage>('POST', `/api/messages/${failed!.id}/again`, {})).body).toMatchObject({ status: 'sent', phone: '98200 11111' });
+    expect((await owner('POST', `/api/messages/${failed!.id}/again`, {})).status).toBe(400);
+    expect(fake.sent().at(-1)).toMatchObject({ to: '919820011111' });
+
+    // Back and forward again isn't told twice.
+    const count = fake.sent().length;
+    await move('making');
+    expect((await move('ready')).body.notTold).toBe(false);
+    await move('delivered', { quiet: true });
+    await move('ready');
+    await owner('PUT', `/api/customers/${customer.id}`, { ...customer, noUpdates: true });
+    await move('delivered');
+    await move('lost');
+    expect(fake.sent()).toHaveLength(count);
+
+    // An advance confirms a job by itself.
+    await owner('PUT', `/api/customers/${customer.id}`, customer);
+    await options(owner, { stages: ['confirmed'] });
+    const other = { ...sampleOrder, ...newRecord(), number: 'S-2' };
+    await owner('PUT', `/api/jobs/${other.id}`, { order: other, version: 0 });
+    expect((await pay(owner, { jobId: other.id })).status).toBe(200);
+    expect(fake.sent().at(-1)!.values).toEqual([customer.name, 'S-2', STAGE_UPDATES.confirmed]);
+  } finally {
+    fake.close();
+  }
+});
+
+test('the owner hears of low stock once, and again after it was filled up', async () => {
+  const fake = await fakeWhatsApp();
+  try {
+    const owner = await withOwner();
+    const [board, second] = sampleSettings.materials;
+    const count = (materialId: string, sheets: number) => owner('POST', '/api/stock/moves', { id: crypto.randomUUID(), materialId, kind: 'counted', sheets, note: '' });
+    const level = (who: Browser, materialId: string, warnBelow: unknown) => who('PUT', `/api/stock/levels/${materialId}`, { warnBelow });
+    await count(board!.id, 10);
+    await count(second!.id, 2);
+    expect((await level(owner, board!.id, 5)).status).toBe(200);
+    // Low already, which the owner sees right there
+    expect((await level(owner, second!.id, 5)).status).toBe(200);
+    for (const wrong of [0, 1.5, 'x']) expect((await level(owner, board!.id, wrong)).status).toBe(400);
+    expect((await level(owner, 'x', 5)).status).toBe(404);
+    expect((await level(await withStaff(owner, ['stock']), board!.id, 1)).status).toBe(403);
+    expect((await options(owner, { stockAlerts: true })).body.error).toMatch('mobile number');
+    expect((await options(owner, { stockAlerts: true, ownerPhone: '98220 12345' })).status).toBe(200);
+
+    await count(board!.id, 5);
+    expect(fake.sent()).toHaveLength(0);
+    // Two people at the same moment
+    await Promise.all([count(board!.id, 4), count(board!.id, 3)]);
+    expect(fake.sent()).toHaveLength(1);
+    expect(fake.sent()[0]).toMatchObject({ to: '919822012345', name: 'sf_low_stock' });
+    await count(board!.id, 1);
+    expect(fake.sent()).toHaveLength(1);
+    await count(board!.id, 8);
+
+    // Trouble with WhatsApp: the stock is right, and the next change tells it.
+    fake.fail(190);
+    expect((await count(board!.id, 1)).status).toBe(200);
+    fake.fail(null);
+    await count(board!.id, 0);
+    expect(fake.sent().at(-1)!.values).toEqual([expect.stringMatching(/, 0 sheets left$/)]);
+    const { sheets } = (await owner<Stock>('GET', '/api/stock')).body;
+    expect(sheets.find((s) => s.materialId === board!.id)).toMatchObject({ sheets: 0, warnBelow: 5 });
+    expect((await owner<SentMessage>('POST', '/api/messages/test', {})).body.status).toBe('sent');
+
+    // A backup has the numbers, the choices and the messages.
+    const before = await messages(owner);
+    const file = await makeBackup(db);
+    await startEmpty();
+    await restore(db, readBackup(file));
+    const again = browser();
+    await again('POST', '/api/login', { username: 'owner', password: PASSWORD });
+    expect(await messages(again)).toEqual(before);
+    expect((await level(again, board!.id, null)).status).toBe(200);
+  } finally {
+    fake.close();
+  }
+});
+
+test('Meta tells what arrived, and nobody else can', async () => {
+  const fake = await fakeWhatsApp();
+  try {
+    const owner = await withOwner();
+    await options(owner, { ownerPhone: '98220 12345' });
+    await owner('POST', '/api/messages/test', {});
+    const meta = browser();
+    const tell = (value: object, secret = 'shh') => {
+      const body = { entry: [{ changes: [{ value }] }] };
+      return meta('POST', '/api/whatsapp', body, { 'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex')}` });
+    };
+    const status = async () => (await messages(owner)).messages.find((m) => m.kind === 'test')!.status;
+    const about = (state: string, more = {}) => ({ statuses: [{ id: 'wamid.1', status: state, ...more }] });
+    expect((await tell(about('read'), 'wrong')).status).toBe(403);
+    expect((await meta('POST', '/api/whatsapp', {})).status).toBe(403);
+    expect(await status()).toBe('sent');
+    expect((await tell(about('read'))).status).toBe(200);
+    // Late, and from another app
+    await tell(about('delivered'));
+    expect((await tell({ statuses: [{ id: 'wamid.other', status: 'read' }] })).status).toBe(200);
+    expect(await status()).toBe('read');
+
+    const reply = { contacts: [{ wa_id: '919822012345', profile: { name: 'Meena' } }], messages: [{ id: 'r1', from: '919822012345', type: 'text', text: { body: 'When?' } }] };
+    await tell(reply);
+    await tell(reply);
+    const { messages: list, thisMonth } = await messages(owner);
+    expect(list.filter((m) => m.kind === 'reply')).toEqual([expect.objectContaining({ name: 'Meena', phone: '+919822012345', text: 'When?', status: 'received' })]);
+    expect(thisMonth).toBe(1);
+
+    const ask = (token: string) => app.request(`/api/whatsapp?hub.mode=subscribe&hub.challenge=42&hub.verify_token=${token}`);
+    expect(await (await ask(fake.whatsApp.verifyToken!)).text()).toBe('42');
+    expect((await ask('undefined')).status).toBe(403);
+  } finally {
+    fake.close();
+  }
+});
+
+test('without WhatsApp, everything works as before', async () => {
+  expect(openWhatsApp({ WHATSAPP_TOKEN: 'x' })).toBeNull();
+  const owner = await withOwner();
+  await options(owner, { stages: ['confirmed'], stockAlerts: true, ownerPhone: '98220 12345' });
+  expect((await owner<StartData>('GET', '/api/start')).body.whatsApp).toBeUndefined();
+  expect((await owner<WorkJob>('PUT', `/api/work/${sampleOrder.id}`, { stage: 'confirmed', dueOn: null, note: '' })).body.stage).toBe('confirmed');
+  const bill = (await issue(owner, 'bill', 1)).body;
+  expect((await owner<{ error: string }>('POST', `/api/documents/${bill.id}/send`, { id: crypto.randomUUID() })).body.error).toMatch('isn’t connected');
+  expect((await app.request('/api/whatsapp?hub.verify_token=null')).status).toBe(403);
+  expect((await messages(owner)).messages).toEqual([]);
 });

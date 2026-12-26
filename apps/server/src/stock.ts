@@ -17,10 +17,11 @@ const toOffcut = (row: Row): OffcutInStock => ({
 
 /** Everything in Setup, also what there is none of, and what was removed from Setup but is still there. */
 export async function readStock(db: Db): Promise<Stock> {
-  const [{ settings }, counts, offcuts] = await Promise.all([
+  const [{ settings }, counts, offcuts, levels] = await Promise.all([
     readSettings(db),
     db.query(`SELECT "materialId", max(name) AS name, sum(sheets)::integer AS sheets FROM squarefoot."stockMoves" GROUP BY "materialId"`),
     db.query('SELECT * FROM squarefoot.offcuts WHERE "goneAt" IS NULL ORDER BY name, length * width DESC, seq'),
+    db.query('SELECT "materialId", "warnBelow" FROM squarefoot."stockLevels"'),
   ]);
   const types = [...settings.materials, ...settings.laminates];
   const sheets: SheetStock[] = types.map((type) => ({
@@ -30,6 +31,10 @@ export async function readStock(db: Db): Promise<Stock> {
     if (row.sheets !== 0 && !types.some((t) => t.id === row.materialId)) {
       sheets.push({ materialId: row.materialId as string, name: row.name as string, sheets: row.sheets as number });
     }
+  }
+  for (const sheet of sheets) {
+    const level = levels.find((l) => l.materialId === sheet.materialId);
+    if (level) sheet.warnBelow = level.warnBelow as number;
   }
   return { sheets, offcuts: offcuts.map(toOffcut) };
 }

@@ -16,18 +16,20 @@ import { BillDocument } from '../quotation/BillDocument';
 import { CancelDialog } from './CancelDialog';
 import { PaymentDialog } from './PaymentDialog';
 import { PaymentsOfJob } from './PaymentsOfJob';
+import { SendDialog } from './SendDialog';
 
 /** One saved bill or quotation, to print again, look back at or cancel. */
 export function SavedDocumentView({ id }: { id: string }) {
   const { openJob } = useJob();
-  const { can } = useSession();
+  const { can, toldStages } = useSession();
   const canOpen = useCanOpen();
   const jobPage = JOB_PAGES.find((page) => canOpen(page.id));
   const { documents } = useDocuments();
   const [saved, setSaved] = useState<SavedDocument | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [sending, setSending] = useState(false);
+  // 'write' is a message to change and send in WhatsApp itself.
+  const [sending, setSending] = useState<'send' | 'write' | null>(null);
   const { busy, error, run } = useAction();
 
   const load = useRef(() => run(async () => setSaved(await api<SavedDocument>('GET', `/documents/${id}`))));
@@ -68,7 +70,7 @@ export function SavedDocumentView({ id }: { id: string }) {
               {jobPage && <Button disabled={busy} onClick={() => void run(async () => { await openJob(saved.jobId); goTo(jobPage.id); })}>Open the job</Button>}
               {saved.kind === 'bill' && !saved.cancelled && can('cancelBills') && <Button onClick={() => setCancelling(true)}>Cancel bill</Button>}
               {canPay && <Button onClick={() => setPaying(true)}>{saved.kind === 'bill' ? 'Record payment' : 'Record advance'}</Button>}
-              {!saved.demo && !saved.cancelled && !newest && <Button onClick={() => setSending(true)}>Send</Button>}
+              {!saved.demo && !saved.cancelled && !newest && <Button onClick={() => setSending(toldStages ? 'send' : 'write')}>Send</Button>}
               <LinkButton variant="secondary" href={`/api/documents/${saved.id}/pdf`} download>Download PDF</LinkButton>
               <PrintButton />
             </>
@@ -103,14 +105,15 @@ export function SavedDocumentView({ id }: { id: string }) {
           onClose={() => setPaying(false)} onSaved={(payment) => goTo('billing', `receipt-${payment.id}`)}
         />
       )}
-      {sending && (
+      {sending === 'send' && <SendDialog saved={saved} onWrite={() => setSending('write')} onClose={() => setSending(null)} />}
+      {sending === 'write' && (
         <MessageDialog
           title={`Send ${saved.kind === 'bill' ? 'bill' : 'quotation'} ${documentNumber(saved)}`} phone={saved.customer.phone}
           pdf={{ address: `/api/documents/${saved.id}/pdf`, name: `${saved.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf` }}
           text={saved.kind === 'bill'
             ? billMessage(saved.customer.name, saved.number, saved.total, saved.total - (saved.paid ?? 0), saved.order.settingsSnapshot.company)
             : quotationMessage(saved.customer.name, documentNumber(saved), saved.total, saved.order.settingsSnapshot.company)}
-          onClose={() => setSending(false)}
+          onClose={() => setSending(null)}
         />
       )}
       {cancelling && (

@@ -1,4 +1,5 @@
 import type { BaseRecord, Company, Customer, Order, Paise, PricingMode, Product, QuotationAmounts, Settings, StockOffcut } from './types';
+import type { ToldStage } from './whatsapp';
 
 /** What the server keeps for the whole business, next to jobs and settings. */
 
@@ -132,6 +133,8 @@ export interface StartData {
   customers: Customer[];
   jobs: JobSummary[];
   catalogue: CatalogueItem[];
+  /** Only if WhatsApp is connected, with the stages that customers hear about. */
+  whatsApp?: { stages: ToldStage[] };
 }
 export interface SessionInfo {
   user: User | null;
@@ -146,6 +149,8 @@ export interface SheetStock {
   materialId: string;
   name: string;
   sheets: number;
+  /** It is low with fewer sheets than this. Left out if the owner set nothing. */
+  warnBelow?: number;
 }
 /** A leftover in stock, with where it came from. */
 export interface OffcutInStock extends StockOffcut {

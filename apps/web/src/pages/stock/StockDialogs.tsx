@@ -42,6 +42,33 @@ export function StockDialog({ sheet, kind, onSaved, onClose }: {
   );
 }
 
+/** From how many sheets on it is time to buy more. Only the owner sets it. */
+export function LevelDialog({ sheet, onSaved, onClose }: { sheet: SheetStock; onSaved: () => void; onClose: () => void }) {
+  const [warnBelow, setWarnBelow] = useState(sheet.warnBelow ?? 5);
+  const { busy, error, run } = useAction();
+  const save = (level: number | null) => run(async () => {
+    await api('PUT', `/stock/levels/${sheet.materialId}`, { warnBelow: level });
+    onSaved();
+    onClose();
+  });
+  return (
+    <Dialog
+      title="When is it low?" onClose={onClose}
+      description={`${sheet.name}. ${sheet.sheets} in stock now. You can also get a WhatsApp message, under My company, WhatsApp.`}
+      actions={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          {sheet.warnBelow !== undefined && <Button disabled={busy} onClick={() => void save(null)}>Don’t warn</Button>}
+          <Button variant="primary" disabled={busy} onClick={() => void save(warnBelow)}>Save</Button>
+        </>
+      }
+    >
+      <NumberField label="Low with fewer sheets than" autoFocus min={1} max={100_000} value={warnBelow} onChange={setWarnBelow} />
+      {error && <Notice tone="error">{error}.</Notice>}
+    </Dialog>
+  );
+}
+
 /** A leftover from before the stock was kept here. */
 export function OffcutDialog({ sheets, onSaved, onClose }: { sheets: SheetStock[]; onSaved: () => void; onClose: () => void }) {
   const { settings } = useSettings();

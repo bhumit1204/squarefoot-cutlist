@@ -49,6 +49,7 @@ export { LOGO } from './logo';
 export * from './units';
 export * from './work';
 export * from './messages';
+export * from './whatsapp';
 export * from './purchase';
 export * from './limits';
 export * from './excelLists';

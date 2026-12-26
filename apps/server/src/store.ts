@@ -165,6 +165,7 @@ export async function saveCustomer(db: Db, input: Customer): Promise<void> {
     name: text(input.name, 'The name'), phone: text(input.phone, 'The phone number'),
     address: text(input.address, 'The address', 1000), stateCode: text(input.stateCode, 'The state', 2),
     ...(input.gstin && { gstin: text(input.gstin, 'The GSTIN', 15) }),
+    ...(input.noUpdates === true && { noUpdates: true }),
   };
   await db.query(
     `INSERT INTO squarefoot.customers (id, data, "updatedAt") VALUES ($1, $2, $3)

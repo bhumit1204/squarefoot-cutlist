@@ -20,5 +20,4 @@ export const dateAndTime = (time: string) =>
   new Date(time).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /** The number on the document. From the second revision on, that is part of it. */
-export const documentNumber = ({ number, revision }: { number: string; revision: number }) =>
-  revision > 1 ? `${number} (revision ${revision})` : number;
+export { documentTitle as documentNumber } from '@squarefoot/core';

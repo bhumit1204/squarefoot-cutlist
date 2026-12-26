@@ -6,10 +6,12 @@ import { ActivityTab } from './company/ActivityTab';
 import { DetailsTab } from './company/DetailsTab';
 import { ProductsTab } from './company/ProductsTab';
 import { UsersTab } from './company/UsersTab';
+import { WhatsAppTab } from './company/WhatsAppTab';
 
 const TABS = [
   { id: 'details', label: 'Company details', content: DetailsTab, ownerOnly: true },
   { id: 'users', label: 'Users', content: UsersTab, ownerOnly: true },
+  { id: 'whatsapp', label: 'WhatsApp', content: WhatsAppTab, ownerOnly: true },
   { id: 'activity', label: 'Activity', content: ActivityTab, ownerOnly: true },
   { id: 'products', label: 'Products', content: ProductsTab, ownerOnly: false },
 ];

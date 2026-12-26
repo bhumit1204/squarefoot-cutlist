@@ -18,6 +18,11 @@ export const whatsAppLink = (phone: string, text: string) =>
   `https://wa.me/${whatsAppNumber(phone) ?? ''}?text=${encodeURIComponent(text)}`;
 
 const money = (paise: Paise) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const rupeesText = money;
+/** Such as 'SFQ/26-27/0003 (revision 2)' */
+export const documentTitle = ({ number, revision }: { number: string; revision: number }) => (revision > 1 ? `${number} (revision ${revision})` : number);
+/** 'paid in full', or what is still to be paid */
+export const billMoneyText = (total: Paise, paid: Paise) => (paid >= total ? 'paid in full' : `${money(total - paid)} is still to be paid`);
 const write = (name: string, company: Pick<Company, 'name'>, ...lines: (string | false)[]) =>
   [`Hello${name ? ` ${name}` : ''},`, ...lines.filter(Boolean), '', company.name].join('\n');
 const howToPay = ({ upiId }: Pick<Company, 'upiId'>) => (upiId.trim() ? `You can pay by UPI to ${upiId.trim()}.` : false);
