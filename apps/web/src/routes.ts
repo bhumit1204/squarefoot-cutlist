@@ -2,6 +2,7 @@ import type { Right } from '@squarefoot/core';
 import { useSyncExternalStore, type ComponentType } from 'react';
 import { BillingPage } from './pages/BillingPage';
 import { CompanyPage } from './pages/CompanyPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { CutListPage } from './pages/CutListPage';
 import { JobPage } from './pages/JobPage';
 import { QuotationPage } from './pages/QuotationPage';
@@ -11,9 +12,10 @@ import { SheetLayoutPage } from './pages/SheetLayoutPage';
 import { StickersPage } from './pages/StickersPage';
 import { StockPage } from './pages/StockPage';
 import { StyleGuidePage } from './pages/StyleGuidePage';
+import { WorkPage } from './pages/WorkPage';
 import { useSession } from './state/SessionContext';
 
-export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'style-guide';
+export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'work' | 'customers' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'style-guide';
 
 interface Page {
   id: PageId;
@@ -34,6 +36,8 @@ export const JOB_PAGES: Page[] = [
 ];
 /** About the business as a whole. */
 export const BUSINESS_PAGES: Page[] = [
+  { id: 'work', title: 'Work', component: WorkPage, rights: ['jobs', 'cutting', 'quotations', 'bills'] },
+  { id: 'customers', title: 'Customers', component: CustomersPage, rights: ['jobs', 'quotations', 'bills'] },
   { id: 'billing', title: 'Billing', component: BillingPage, rights: ['quotations', 'bills', 'cancelBills', 'payments'] },
   { id: 'stock', title: 'Stock', component: StockPage, rights: ['stock'] },
   { id: 'reports', title: 'Reports', component: ReportsPage, rights: [] },

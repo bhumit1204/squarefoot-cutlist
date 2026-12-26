@@ -1,0 +1,7 @@
+/* Always black on white, so that every phone can read it */
+.qr-code {
+  display: block;
+  width: min(100%, 280px);
+  background: #ffffff;
+  fill: #000000;
+}

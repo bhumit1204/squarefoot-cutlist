@@ -1,13 +1,15 @@
-import { daysBetween, indianDate, type JobMoney } from '@squarefoot/core';
+import { daysBetween, indianDate, reminderMessage, type JobMoney } from '@squarefoot/core';
 import { useState } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { EmptyState } from '../../components/EmptyState';
+import { MessageDialog } from '../../components/MessageDialog';
 import { StatCard } from '../../components/StatCard';
 import { longDate, rupees, wholeRupees } from '../../format';
 import { pageLink } from '../../routes';
+import { useSettings } from '../../state/SettingsContext';
 import { PaymentDialog, type PayingJob } from './PaymentDialog';
 
 const COLUMNS: Column[] = [
@@ -31,7 +33,9 @@ const days = (n: number) => (n === 0 ? 'Today' : n === 1 ? '1 day' : `${n} days`
 
 /** Who still has to pay, the oldest bill first. */
 export function DuesTab({ jobs, onChanged }: { jobs: JobMoney[]; onChanged: () => void }) {
+  const { settings } = useSettings();
   const [paying, setPaying] = useState<PayingJob | null>(null);
+  const [reminding, setReminding] = useState<JobMoney | null>(null);
   const today = indianDate(new Date());
   const dues = jobs.filter((j) => j.balance > 0);
   // Advances of jobs without a bill, and what was paid too much.
@@ -61,7 +65,10 @@ export function DuesTab({ jobs, onChanged }: { jobs: JobMoney[]; onChanged: () =
                   <td className="data-table__cell--numeric">{plain(job.paid)}</td>
                   <td className="data-table__cell--numeric"><strong>{plain(job.balance)}</strong></td>
                   <td className="data-table__cell--numeric">
-                    <Button aria-label={`Record payment for ${job.bill!.number}`} onClick={() => pay(job)}>Record payment</Button>
+                    <div className="row row--end">
+                      <Button aria-label={`Remind ${job.customerName} of ${job.bill!.number}`} onClick={() => setReminding(job)}>Remind</Button>
+                      <Button aria-label={`Record payment for ${job.bill!.number}`} onClick={() => pay(job)}>Record payment</Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -85,6 +92,12 @@ export function DuesTab({ jobs, onChanged }: { jobs: JobMoney[]; onChanged: () =
             ))}
           </DataTable>
         </Card>
+      )}
+      {reminding && (
+        <MessageDialog
+          title={`Remind ${reminding.customerName}`} phone={reminding.customerPhone} onClose={() => setReminding(null)}
+          text={reminderMessage(reminding.customerName, reminding.bill!.number, reminding.balance, settings.company)}
+        />
       )}
       {paying && <PaymentDialog job={paying} onClose={() => setPaying(null)} onSaved={onChanged} />}
     </div>

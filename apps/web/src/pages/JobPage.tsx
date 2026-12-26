@@ -1,6 +1,4 @@
-import {
-  availableMaterials, emptyOrder, nextOrderNumber, saveProduct, type Product,
-} from '@squarefoot/core';
+import { saveProduct, type Product } from '@squarefoot/core';
 import { useState } from 'react';
 import { Button, LinkButton } from '../components/Button';
 import { Card } from '../components/Card';
@@ -15,9 +13,8 @@ import { pageLink } from '../routes';
 import { useJob } from '../state/JobContext';
 import { newRecord } from '../state/records';
 import { useSession } from '../state/SessionContext';
-import { useSettings } from '../state/SettingsContext';
-import { hasContent } from '../state/storage';
 import { useJobPrice } from '../state/useJobPrice';
+import { useNewJob } from '../state/useNewJob';
 import { CustomerCard } from './job/CustomerCard';
 import { ExtraHardwareCard } from './job/ExtraHardwareCard';
 import { MaterialsCard } from './job/MaterialsCard';
@@ -26,8 +23,8 @@ import { ProductGallery } from './job/ProductGallery';
 import './JobPage.css';
 
 export function JobPage() {
-  const { settings } = useSettings();
-  const { order, jobs, updateOrder, openOrder } = useJob();
+  const { order, updateOrder } = useJob();
+  const newJob = useNewJob();
   const { can } = useSession();
   const { amounts, unplaced, old } = useJobPrice();
   const [startedId, setStartedId] = useState<string | null>(null);
@@ -36,14 +33,8 @@ export function JobPage() {
   const isEmpty = order.products.length === 0;
 
   const startNew = () => {
-    // An empty job isn't kept, so its number is free again.
-    const taken = new Set([...(hasContent(order) ? [order] : []), ...jobs].map((o) => o.number));
-    let number = order.number;
-    while (taken.has(number)) number = nextOrderNumber(number);
-    const next = emptyOrder(number, settings, newRecord, availableMaterials(order.materials, settings));
-    setStartedId(next.id);
     setAdding(false);
-    openOrder(next);
+    setStartedId(newJob());
   };
   const add = (product: Product) => {
     setAddedId(product.id);

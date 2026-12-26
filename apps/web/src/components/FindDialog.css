@@ -1,0 +1,41 @@
+.find {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.find__item {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-align: left;
+}
+
+.find__item:hover {
+  background: var(--color-surface-hover);
+}
+
+.find__item--chosen,
+.find__item--chosen:hover {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.find__what,
+.find__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.find__name {
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.find__detail {
+  grid-column: 2;
+}

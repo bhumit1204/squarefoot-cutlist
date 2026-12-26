@@ -179,7 +179,7 @@ export const deleteCustomer = async (db: Db, customerId: string) =>
 
 export const listJobs = (db: Db): Promise<JobSummary[]> =>
   db.query<JobSummary>(`
-    SELECT jobs.id, number, products, jobs."updatedAt", "updatedBy", coalesce(customers.data::json ->> 'name', '') AS "customerName"
+    SELECT jobs.id, number, "customerId", products, jobs."updatedAt", "updatedBy", coalesce(customers.data::json ->> 'name', '') AS "customerName"
     FROM squarefoot.jobs LEFT JOIN squarefoot.customers ON customers.id = jobs."customerId" ORDER BY jobs."updatedAt" DESC
   `);
 

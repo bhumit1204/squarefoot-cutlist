@@ -2,6 +2,7 @@ import { Tabs } from '../components/Tabs';
 import { PageHeader } from '../components/PageHeader';
 import { goTo, usePagePart } from '../routes';
 import { useSession } from '../state/SessionContext';
+import { ActivityTab } from './company/ActivityTab';
 import { DetailsTab } from './company/DetailsTab';
 import { ProductsTab } from './company/ProductsTab';
 import { UsersTab } from './company/UsersTab';
@@ -9,6 +10,7 @@ import { UsersTab } from './company/UsersTab';
 const TABS = [
   { id: 'details', label: 'Company details', content: DetailsTab, ownerOnly: true },
   { id: 'users', label: 'Users', content: UsersTab, ownerOnly: true },
+  { id: 'activity', label: 'Activity', content: ActivityTab, ownerOnly: true },
   { id: 'products', label: 'Products', content: ProductsTab, ownerOnly: false },
 ];
 

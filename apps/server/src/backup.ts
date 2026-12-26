@@ -30,6 +30,8 @@ const TABLES: { name: string; columns: string[]; order: string }[] = [
     columns: ['id', 'materialId', 'name', 'length', 'width', 'fromJobId', 'fromJobNumber', 'createdBy', 'createdAt', 'goneAt', 'goneBy', 'usedByJobId'],
   },
   { name: 'cuts', columns: ['jobId', 'at', 'by', 'version', 'data'], order: '"jobId"' },
+  { name: '"jobStages"', columns: ['jobId', 'stage', 'dueOn', 'note', 'updatedAt', 'updatedBy'], order: '"jobId"' },
+  { name: 'activity', columns: ['at', 'by', 'text'], order: 'seq' },
   { name: 'catalogue', columns: ['id', 'code', 'data'], order: 'id' },
 ];
 /** Backups from before there were rights don't have them. Those staff could do everything. */

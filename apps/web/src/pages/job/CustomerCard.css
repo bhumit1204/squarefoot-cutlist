@@ -4,6 +4,14 @@
   gap: var(--space-3);
 }
 
+.customer-card__more {
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.customer-card__more > :last-child {
+  grid-column: 1 / -1;
+}
+
 .customer-card__name {
   font-weight: var(--font-weight-bold);
 }

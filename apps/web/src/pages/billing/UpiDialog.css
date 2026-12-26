@@ -1,0 +1,11 @@
+.upi {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.upi__to {
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+  text-align: center;
+}

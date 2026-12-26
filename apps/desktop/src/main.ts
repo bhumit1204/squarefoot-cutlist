@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, session, utilityProcess, type MessageBoxSyncOptions, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, session, shell, utilityProcess, type MessageBoxSyncOptions, type UtilityProcess } from 'electron';
 import { readPlace, savePlace, toOrigin } from './place';
 
 const NAME = 'SquareFoot Innovations';
@@ -63,7 +63,11 @@ app.on('window-all-closed', () => app.quit());
 
 /** Every window stays on this app, whatever is clicked. */
 app.on('web-contents-created', (_, contents) => {
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.setWindowOpenHandler(({ url }) => {
+    // Messages to customers open in WhatsApp or the browser. Nothing else does.
+    if (URL.canParse(url) && new URL(url).origin === 'https://wa.me') void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   contents.on('will-navigate', (event) => {
     if (new URL(event.url).origin !== address) event.preventDefault();
   });

@@ -32,6 +32,7 @@ export interface User extends BaseRecord {
 export interface JobSummary {
   id: string;
   number: string;
+  customerId: string | null;
   customerName: string;
   products: number;
   updatedAt: string;
@@ -190,4 +191,11 @@ export interface JobCut {
   sheets: { materialId: string; name: string; sheets: number }[];
   offcutsUsed: number;
   offcutsKept: number;
+}
+
+/** Who did what, for the owner. */
+export interface ActivityEntry {
+  at: string;
+  by: string;
+  text: string;
 }
