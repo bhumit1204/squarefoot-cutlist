@@ -209,6 +209,18 @@ The Enter key goes to the next field, and number fields select their value, read
 - One material is shown at a time, on tabs. Printing prints what is shown, so choose **Show all** to print every material.
 - Panels that don't fit on a sheet are listed at the top. Nothing is laid out while the job has problems.
 
+## Purchase list
+
+**Purchase list** on the Sheet layout screen shows what to buy for the job, to print or to send to a shop on WhatsApp.
+
+- **Sheets** of board and sunmica: what the job needs, less what is in stock. Offcuts chosen for the job are counted. Once the job is marked as cut, its sheets are left out.
+- **Edge band** in whole metres, as measured on the panels. Nothing is added for trimming.
+- **Hardware**: everything the job needs, with the lengths of rods. Hardware and edge band aren't counted in stock, so take out what is there already.
+- Stock isn't kept aside for a job. If two jobs need the same sheets, both lists count on them.
+- The message and the printout have no customer and no prices. People with the Cut list and sheets right can open the list.
+
+It is worked out in `purchase.ts`, from the same layout and hardware as the price.
+
 ## Quotation screen
 
 - The cost breakdown is for the business and is never printed. Only the quotation or bill is.

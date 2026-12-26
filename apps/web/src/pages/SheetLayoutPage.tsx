@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { sheetType, sheetUsage, type OptimizeResult, type Order } from '@squarefoot/core';
+import { LinkButton } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import { OpenJobHere } from '../components/OpenJobButton';
@@ -10,6 +11,7 @@ import { SettingsChangedNotice } from '../components/SettingsChangedNotice';
 import { Tabs } from '../components/Tabs';
 import { UnplacedNotice } from '../components/UnplacedNotice';
 import { percent } from '../format';
+import { pageLink } from '../routes';
 import { useJob } from '../state/JobContext';
 import { useSession } from '../state/SessionContext';
 import { useSheetLayout } from '../state/SheetLayoutContext';
@@ -41,7 +43,7 @@ export function SheetLayoutPage() {
           Job {order.number}{customer && `, ${customer.name}`}. Drawn with cut sizes.
           <span className="no-print"> Point at a piece, or tap it, to see where it is used.</span>
         </>}
-        actions={<><OpenJobHere />{latest.status === 'ready' && <PrintButton />}</>}
+        actions={<><OpenJobHere />{latest.status === 'ready' && <><LinkButton variant="secondary" href={pageLink('purchase')}>Purchase list</LinkButton><PrintButton /></>}</>}
       />
       <SettingsChangedNotice />
       <ProblemsNotice />

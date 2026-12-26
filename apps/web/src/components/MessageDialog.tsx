@@ -8,6 +8,8 @@ import { TextField } from './TextField';
 interface Props {
   title: string;
   phone: string;
+  /** Shown instead of the phone number, for a message that isn't to a customer. */
+  to?: string;
   /** What is written already. It can be changed. */
   text: string;
   /** To send along, on devices that can. */
@@ -15,8 +17,8 @@ interface Props {
   onClose: () => void;
 }
 
-/** A message to a customer, for WhatsApp. Nothing is sent before the user presses send in WhatsApp itself. */
-export function MessageDialog({ title, phone, text: written, pdf, onClose }: Props) {
+/** A message for WhatsApp. Nothing is sent before the user presses send in WhatsApp itself. */
+export function MessageDialog({ title, phone, to, text: written, pdf, onClose }: Props) {
   const [text, setText] = useState(written);
   const [failed, setFailed] = useState(false);
   const file = useFile(pdf);
@@ -26,7 +28,7 @@ export function MessageDialog({ title, phone, text: written, pdf, onClose }: Pro
   return (
     <Dialog
       title={title} onClose={onClose}
-      description={whatsAppNumber(phone) ? `To ${phone}` : 'WhatsApp asks whom to send it to, as there is no mobile number for this customer.'}
+      description={to ?? (whatsAppNumber(phone) ? `To ${phone}` : 'WhatsApp asks whom to send it to, as there is no mobile number for this customer.')}
       actions={
         <>
           <Button onClick={onClose}>Close</Button>
