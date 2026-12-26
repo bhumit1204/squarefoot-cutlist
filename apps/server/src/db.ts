@@ -119,6 +119,12 @@ const MIGRATIONS = [
 /** Any number, as long as every copy of the server uses the same. */
 const LOCK = 'SELECT pg_advisory_xact_lock(7316)';
 
+/**
+ * For one transaction. If a copy of the server is cut off in the middle of its work, the database lets go
+ * of what it held after a minute. Whoever waits for something held gives up after 20 seconds.
+ */
+const LIMITS = "SELECT set_config('idle_in_transaction_session_timeout', '60s', true), set_config('lock_timeout', '20s', true)";
+
 /** Makes the tables, or brings them up to date. */
 export async function migrate(db: Db): Promise<void> {
   const doneIn = async (at: Db) => {
@@ -165,6 +171,7 @@ export function connectPostgres(url: string): Db {
   return wrap(sql, async (work) => {
     let result!: Awaited<ReturnType<typeof work>>;
     await sql.begin(async (tx) => {
+      await tx.unsafe(LIMITS);
       await tx.unsafe(LOCK);
       result = await work(wrap(tx));
     });
