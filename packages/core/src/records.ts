@@ -32,6 +32,7 @@ export interface User extends BaseRecord {
 export interface JobSummary {
   id: string;
   number: string;
+  customerId: string | null;
   customerName: string;
   products: number;
   updatedAt: string;

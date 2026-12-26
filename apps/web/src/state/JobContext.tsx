@@ -65,7 +65,7 @@ export function JobProvider({ start, children }: { start: StartState; children: 
         order: j.order.id === raw.id && j.order.number === raw.number && saved.number !== raw.number ? { ...j.order, number: saved.number } : j.order,
         jobs: [
           {
-            id: raw.id, number: saved.number, products: raw.products.length, updatedAt: new Date().toISOString(), updatedBy: user.name,
+            id: raw.id, number: saved.number, customerId: raw.customerId, products: raw.products.length, updatedAt: new Date().toISOString(), updatedBy: user.name,
             customerName: j.customers.find((c) => c.id === raw.customerId)?.name ?? '',
           },
           ...j.jobs.filter((other) => other.id !== raw.id),

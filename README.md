@@ -165,7 +165,7 @@ At least one sheet material, edge band, hinge, handle and hanging rod must remai
 
 A quote takes a few taps: type a name and phone number, tap a product or one of its widths, then **Show quotation**.
 
-- **Customer:** a name and phone number are enough. They are saved as you type. Earlier customers are listed below, and the name field searches them by name or phone. The address and state are asked on the Quotation screen, when a bill needs them. Until the state is known, GST is worked out as for your own state.
+- **Customer:** name, phone, state, GSTIN and address are all there from the start, and are saved as you type. Only the name is needed. Earlier customers are listed to pick, and the name field searches them by name or phone. A complete GSTIN fills in the state. What was left out is asked on the Quotation screen, when a bill needs it. Until the state is known, GST is worked out as for your own state.
 - **Materials** are chosen once for the job. A product uses them unless **More options → Use different materials** is on.
 - **Add product** shows a card for each type. Tap the picture for the sizes used last, or a width below it to start with that width.
 - **Sunmica** can go on the shutters, carcass and back: none, one side, or both sides with the same or different sunmica. **Same sunmica on all panels** copies the shutters' choice.
@@ -257,6 +257,15 @@ Every job in one place, by how far it is: Enquiry, Quoted, Confirmed, Being made
 - Staff with the right for jobs, cutting, quotations or bills see it. There are no prices, and those who only cut see no phone numbers.
 
 It changes nothing in the job itself, its cut list or its prices.
+
+## Customers screen
+
+Every customer with phone, address, number of jobs and, with the Payments right, what is still due. **Find** looks through names, phone numbers, addresses and GSTINs.
+
+- Click a name for all their details, jobs, quotations and bills. **New job** there starts a job for that customer.
+- **New customer** adds one without a job. It says so if the phone number belongs to someone already.
+- Editing a customer changes nothing in bills and quotations that were made already. A customer with jobs can't be deleted here.
+- People with the Jobs, Quotations or Bills right see this screen.
 
 ## Find
 

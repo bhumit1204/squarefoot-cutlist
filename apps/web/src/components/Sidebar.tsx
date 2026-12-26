@@ -7,7 +7,7 @@ import { LineIcon, type LineIconName } from './LineIcon';
 import { Logo } from './Logo';
 import './Sidebar.css';
 
-const ICONS: Partial<Record<PageId, LineIconName>> = { work: 'board', billing: 'bill', stock: 'box', reports: 'chart', company: 'building', settings: 'gear' };
+const ICONS: Partial<Record<PageId, LineIconName>> = { work: 'board', customers: 'people', billing: 'bill', stock: 'box', reports: 'chart', company: 'building', settings: 'gear' };
 
 /** Navigation. A sidebar on desktop, a top bar on smaller screens. */
 export function Sidebar({ current }: { current: PageId }) {

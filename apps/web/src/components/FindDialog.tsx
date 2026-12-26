@@ -30,11 +30,14 @@ export function FindDialog({ onClose }: { onClose: () => void }) {
   const { busy, error, run } = useAction();
 
   const jobPage = JOB_PAGES.find((page) => canOpen(page.id));
-  const phones = new Map(customers.map((c) => [c.name, c.phone]));
+  const phones = new Map(customers.map((c) => [c.id, c.phone]));
   const all: Found[] = [
     ...(jobPage ? jobs.map((j) => ({
-      key: j.id, what: 'Job', name: [j.number, j.customerName].filter(Boolean).join(', '), detail: phones.get(j.customerName) ?? '',
+      key: j.id, what: 'Job', name: [j.number, j.customerName].filter(Boolean).join(', '), detail: phones.get(j.customerId ?? '') ?? '',
       open: async () => { await openJob(j.id); goTo(jobPage.id); },
+    })) : []),
+    ...(canOpen('customers') ? customers.map((c) => ({
+      key: c.id, what: 'Customer', name: c.name, detail: c.phone, open: () => goTo('customers', c.id),
     })) : []),
     ...(canOpen('billing') ? latestOnly(documents ?? []).filter((d) => !d.demo).map((d) => ({
       key: d.id, what: d.kind === 'bill' ? 'Bill' : 'Quotation', name: `${documentNumber(d)}, ${d.customerName}`,

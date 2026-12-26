@@ -1,0 +1,17 @@
+.customers__find {
+  max-width: 340px;
+  margin-bottom: var(--space-5);
+}
+
+.customers__name {
+  font-weight: var(--font-weight-medium);
+}
+
+.customers__phone {
+  white-space: nowrap;
+}
+
+.customers__count {
+  margin: var(--space-3) 0;
+  font-weight: var(--font-weight-medium);
+}

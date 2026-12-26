@@ -777,6 +777,11 @@ test('error reports leave out folders, and nothing breaks on odd input', () => {
 const workOf = async (who: Browser) => (await who<WorkJob[]>('GET', '/api/work')).body.find((j) => j.id === sampleOrder.id)!;
 const textsOf = async (owner: Browser) => (await owner<ActivityEntry[]>('GET', '/api/activity')).body.map((e) => `${e.by} ${e.text}`);
 
+test('the list of jobs says whose they are', async () => {
+  const owner = await withOwner();
+  expect((await owner<StartData>('GET', '/api/start')).body.jobs[0]).toMatchObject({ id: sampleOrder.id, customerId: sampleOrder.customerId });
+});
+
 test('the Work screen follows the job by itself, and keeps what was chosen', async () => {
   const owner = await withOwner();
   const path = `/api/work/${sampleOrder.id}`;

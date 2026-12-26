@@ -1,0 +1,25 @@
+.customer-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.customer-view dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* An address has several lines */
+.customer-view dd {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.customer-view__none {
+  color: var(--color-text-muted);
+}
+
+.customer-view__link {
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
