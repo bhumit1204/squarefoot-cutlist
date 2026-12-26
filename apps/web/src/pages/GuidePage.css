@@ -1,0 +1,21 @@
+.guide__move {
+  display: flex;
+  justify-content: space-between;
+}
+
+.guide__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.guide__item:not(:first-child) {
+  border-top: 1px solid var(--color-border);
+}
+
+.guide__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

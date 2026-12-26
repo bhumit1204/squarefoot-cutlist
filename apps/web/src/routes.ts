@@ -4,6 +4,8 @@ import { BillingPage } from './pages/BillingPage';
 import { CompanyPage } from './pages/CompanyPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { CutListPage } from './pages/CutListPage';
+import { GuidePage } from './pages/GuidePage';
+import { ImportPage } from './pages/ImportPage';
 import { JobPage } from './pages/JobPage';
 import { PurchasePage } from './pages/PurchasePage';
 import { QuotationPage } from './pages/QuotationPage';
@@ -16,7 +18,7 @@ import { StyleGuidePage } from './pages/StyleGuidePage';
 import { WorkPage } from './pages/WorkPage';
 import { useSession } from './state/SessionContext';
 
-export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'work' | 'customers' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'purchase' | 'style-guide';
+export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'work' | 'customers' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'purchase' | 'import' | 'guide' | 'style-guide';
 
 interface Page {
   id: PageId;
@@ -52,6 +54,8 @@ if (import.meta.env.DEV) {
 const OTHER_PAGES: Page[] = [
   { id: 'stickers', title: 'Stickers', component: StickersPage, rights: ['products'] },
   { id: 'purchase', title: 'Purchase list', component: PurchasePage, rights: ['cutting'] },
+  { id: 'import', title: 'Import from Excel', component: ImportPage, rights: [] },
+  { id: 'guide', title: 'Guided setup', component: GuidePage, rights: [] },
 ];
 
 const PAGES = [...JOB_PAGES, ...BUSINESS_PAGES, ...OTHER_PAGES];

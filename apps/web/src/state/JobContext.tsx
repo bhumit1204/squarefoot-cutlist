@@ -27,6 +27,8 @@ interface JobStore extends JobData {
   openOrder: (order: Order) => void;
   /** Opens one of `jobs`. */
   openJob: (id: string) => Promise<void>;
+  /** Takes over lists that the server has already. */
+  receiveLists: (lists: Pick<JobData, 'customers' | 'jobs' | 'catalogue'>) => void;
   /** The version of the open job on the server. 0 if it isn't saved yet. */
   savedVersion: () => number;
 }
@@ -141,6 +143,10 @@ export function JobProvider({ start, children }: { start: StartState; children: 
       openJob: async (id) => {
         await saveQueue.flush();
         receive(await api<OpenJob>('GET', `/jobs/${id}`));
+      },
+      receiveLists: ({ customers: known, jobs, catalogue }) => {
+        knownCustomers.current = known;
+        setJob((j) => ({ ...j, customers: known, jobs, catalogue }));
       },
       savedVersion: () => versions.current.get(raw.id) ?? 0,
     }),

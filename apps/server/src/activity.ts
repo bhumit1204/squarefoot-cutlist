@@ -75,6 +75,13 @@ const KINDS: Kind[] = [
     tell: ({ old }) => old && `deleted customer ${old.name}`,
   },
   { method: 'PUT', path: /^\/api\/settings$/, daily: true, tell: () => 'changed Setup or the company details' },
+  {
+    method: 'POST', path: /^\/api\/import$/,
+    tell: ({ sent }) => {
+      const count = (list: unknown, one: string) => (Array.isArray(list) && list.length > 0 ? `${list.length} ${one}${list.length === 1 ? '' : 's'}` : false);
+      return `imported from Excel: ${[sent.settings && 'prices and materials', count(sent.customers, 'customer'), count(sent.catalogue, 'product')].filter(Boolean).join(', ')}`;
+    },
+  },
   { method: 'PUT', path: /^\/api\/catalogue\/([^/]+)$/, daily: true, tell: ({ sent }) => `saved product ${sent.code} in the products list` },
   {
     method: 'DELETE', path: /^\/api\/catalogue\/([^/]+)$/, before: 'SELECT code FROM squarefoot.catalogue WHERE id = $1',

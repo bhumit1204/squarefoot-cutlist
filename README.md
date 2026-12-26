@@ -279,6 +279,31 @@ Every customer with phone, address, number of jobs and, with the Payments right,
 - Editing a customer changes nothing in bills and quotations that were made already. A customer with jobs can't be deleted here.
 - People with the Jobs, Quotations or Bills right see this screen.
 
+## Guided setup
+
+A new business starts here, right after the owner's login is made: company, bills, boards, hardware, labour, and a last step that shows what is still missing.
+
+- The steps have the same fields as **My company** and **Setup**, and are saved as you type. You can leave at any time.
+- **Finish setup** stands at the top of the menu until everything that a quotation and a bill need is there. After that, **Guided setup** on the Setup screen opens it again.
+- A labour rate or margin of 0 is only pointed out, as it can be meant that way.
+
+What counts as missing is worked out in `setupGuide.ts`.
+
+## Import from Excel
+
+For the owner, on the Setup screen, under **My company → Products** and in the guided setup. It fills boards, sunmica, edge band, hardware, customers and products.
+
+1. **Download the Excel file.** It has a sheet for each list, with what you have now. Change prices in it and add rows. Leave the headings as they are.
+2. **Choose the file.** The app shows what is new, what changes and which rows can't be used, with the reason. Nothing is saved yet.
+3. **Import.** All of it is saved together, or nothing.
+
+- An empty cell leaves things as they are, and a row that you take out deletes nothing.
+- Jobs, quotations and bills that were made already keep their prices.
+- The size of a product and the type of hardware are changed in the app, not in Excel. Custom units are made in a job.
+- Only `.xlsx` files, with up to 2000 rows in each sheet.
+
+The rules are in `excelLists.ts`. The file never leaves the browser; only the checked lists are sent to the server.
+
 ## Find
 
 **Find** in the menu, or Ctrl K anywhere, looks through jobs, customers, phone numbers, bills, quotations and screens.

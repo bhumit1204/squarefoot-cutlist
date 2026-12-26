@@ -55,6 +55,7 @@ export function ProductsTab() {
           <div className="row">
             {catalogue.length > 0 && <LinkButton variant="secondary" href={pageLink('stickers', 'products')}>Print stickers</LinkButton>}
             {!can('jobs') && <LinkButton variant="secondary" href={pageLink('stickers', 'job')}>Stickers of a job</LinkButton>}
+            {isOwner && <LinkButton variant="secondary" href={pageLink('import')}>Import from Excel</LinkButton>}
             {isOwner && <Button variant="primary" onClick={add}>Add product</Button>}
           </div>
         }

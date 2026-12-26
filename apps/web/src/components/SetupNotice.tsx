@@ -7,7 +7,7 @@ import { Notice } from './Notice';
 import './ProblemsNotice.css';
 
 /** For the owner of a new business: what must be entered before quotations and bills can be made. */
-export function SetupNotice({ inSetup }: { inSetup?: boolean }) {
+export function SetupNotice() {
   const { isOwner } = useSession();
   const { settings } = useSettings();
   const unpriced = unpricedItems(settings);
@@ -17,8 +17,7 @@ export function SetupNotice({ inSetup }: { inSetup?: boolean }) {
   return (
     <Notice
       tone="warning"
-      action={unpriced.length > 0 && !inSetup ? <LinkButton href={pageLink('settings')}>Open Setup</LinkButton>
-        : company.length > 0 && <LinkButton href={pageLink('company')}>Open My company</LinkButton>}
+      action={<LinkButton href={pageLink('guide')}>Continue step by step</LinkButton>}
     >
       <p>Before you start:</p>
       <ul className="problems-notice__list">

@@ -26,6 +26,11 @@
   gap: var(--space-1);
 }
 
+/* Above everything, until a new business is ready */
+.sidebar__first {
+  margin-bottom: var(--space-3);
+}
+
 /* Apart from the steps of a job */
 .sidebar__group {
   margin-top: var(--space-4);
@@ -135,6 +140,10 @@
 
   .sidebar__list {
     flex-direction: row;
+  }
+
+  .sidebar__first {
+    margin: 0;
   }
 
   .sidebar__group {

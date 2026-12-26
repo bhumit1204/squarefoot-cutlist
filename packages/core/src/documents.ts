@@ -23,15 +23,26 @@ export const formatNumber = (prefix: string, year: string, number: number): stri
 export const nextNumber = (last: number, year: string, start: Company['billStart']): number =>
   Math.max(last + 1, start.year === year ? start.number : 1);
 
-/** What a tax invoice needs and the company details don't have yet. */
-export function companyProblems(company: Company): string[] {
+const texts = (problems: (string | false | null)[]) => problems.filter((problem) => typeof problem === 'string');
+
+/** What is missing about who the company is. */
+export function identityProblems(company: Company): string[] {
   const gstin = gstinProblem(company.gstin, company.stateCode);
-  return [
+  return texts([
     !company.gstin ? 'Enter the company’s GSTIN' : gstin && `GSTIN: ${gstin}`,
     !company.address.trim() && 'Enter the company’s address',
+  ]);
+}
+
+/** What is missing for the numbers and codes on a bill. */
+export function billProblems(company: Company): string[] {
+  return texts([
     // 4, 6 or 8 digits, depending on turnover
     !/^(\d{4}|\d{6}|\d{8})$/.test(company.hsn) && 'Enter the HSN code, with 4, 6 or 8 digits',
     // A bill number can have 16 characters at most: 5 + '/26-27/0001'
     !/^[A-Z0-9-]{1,5}$/.test(company.billPrefix) && 'Bill numbers need a start of 1 to 5 capital letters or digits',
-  ].filter((problem) => typeof problem === 'string');
+  ]);
 }
+
+/** What a tax invoice needs and the company details don't have yet. */
+export const companyProblems = (company: Company): string[] => [...identityProblems(company), ...billProblems(company)];

@@ -860,3 +860,27 @@ test('a version of the app without Work and the activity list still opens the da
   await restore(db, older);
   expect((await db.query('SELECT 1 FROM squarefoot.jobs')).length).toBe(1);
 });
+
+test('an Excel import is saved as a whole, by the owner only', async () => {
+  const owner = await withOwner();
+  const staff = await withStaff(owner);
+  const [customer] = sampleCustomers;
+  const { settings, settingsVersion: version } = (await owner<StartData>('GET', '/api/start')).body;
+  const send = (who: Browser, changes: object) => who('POST', '/api/import', { settings: null, version, customers: [], catalogue: [], ...changes });
+  const next = { ...settings, margin: 1234 };
+  const added = { ...customer!, id: crypto.randomUUID(), name: 'From Excel' };
+
+  expect((await send(staff, { customers: [added] })).status).toBe(403);
+  // The product isn't complete, so the rest isn't saved either.
+  expect((await send(owner, { settings: next, customers: [added], catalogue: [{ id: added.id, code: 'X' }] })).status).toBe(400);
+  expect((await send(owner, { settings: next, version: version - 1, customers: [added] })).status).toBe(409);
+  const before = (await owner<StartData>('GET', '/api/start')).body;
+  expect(before.settings.margin).toBe(settings.margin);
+  expect(before.customers.some((c) => c.name === 'From Excel')).toBe(false);
+
+  expect((await send(owner, { settings: next, customers: [added] })).body).toEqual({ version: version + 1 });
+  const after = (await owner<StartData>('GET', '/api/start')).body;
+  expect(after).toMatchObject({ settingsVersion: version + 1, settings: { margin: 1234 } });
+  expect(after.customers.some((c) => c.name === 'From Excel')).toBe(true);
+  expect((await owner<ActivityEntry[]>('GET', '/api/activity')).body[0]!.text).toBe('imported from Excel: prices and materials, 1 customer');
+});

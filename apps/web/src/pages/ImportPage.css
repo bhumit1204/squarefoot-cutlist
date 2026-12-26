@@ -1,0 +1,7 @@
+.import__place {
+  white-space: nowrap;
+}
+
+.import__done {
+  font-size: var(--font-size-sm);
+}

@@ -35,7 +35,7 @@ export function CustomersPage() {
 
 function List() {
   const { customers, jobs } = useJob();
-  const { can } = useSession();
+  const { can, isOwner } = useSession();
   const { money, error } = useMoney(can('payments'));
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -68,7 +68,10 @@ function List() {
     <>
       <PageHeader
         title="Customers" description="Everyone you make things for, with their jobs and bills."
-        actions={can('jobs') && <Button variant="primary" onClick={() => setAdding(true)}>New customer</Button>}
+        actions={<>
+          {isOwner && <LinkButton variant="secondary" href={pageLink('import')}>Import from Excel</LinkButton>}
+          {can('jobs') && <Button variant="primary" onClick={() => setAdding(true)}>New customer</Button>}
+        </>}
       />
       {error && <Notice tone="error">{error}.</Notice>}
       {customers.length === 0 ? <EmptyState title="No customers yet">Add one here, or type a name in a new job.</EmptyState> : (

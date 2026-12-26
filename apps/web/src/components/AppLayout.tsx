@@ -11,8 +11,8 @@ import { SummaryBar } from './SummaryBar';
 export function AppLayout({ page, children }: { page: PageId; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const part = usePagePart();
-  // Going from a list to one of its bills or customers is a new page as well.
-  const address = page === 'billing' || page === 'customers' ? `${page}/${part}` : page;
+  // Going from a list to one of its bills or customers, or to the next step, is a new page as well.
+  const address = ['billing', 'customers', 'guide'].includes(page) ? `${page}/${part}` : page;
   const shownPage = useRef(address);
 
   const isStep = STEPS.some((step) => step.id === page);

@@ -312,7 +312,7 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
     if (c.get('user').role !== 'owner') throw new Problem(403, 'Only the owner can do this');
     await next();
   };
-  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*', '/api/activity']) app.use(path, ownerOnly);
+  for (const path of ['/api/settings', '/api/users', '/api/users/*', '/api/catalogue/*', '/api/import', '/api/backup', '/api/payments/:id/cancel', '/api/reports', '/api/files', '/api/files/*', '/api/care', '/api/care/*', '/api/activity']) app.use(path, ownerOnly);
 
   app.get('/api/activity', async (c) => c.json(await listActivity(db)));
   app.get('/api/reports', async (c) => c.json(await readReport(db, c.get('user'), c.req.query('from'), c.req.query('to'))));
@@ -358,6 +358,19 @@ export function createApp(db: Db, { isLocal, addressOf, secure, files = null, no
   app.put('/api/settings', async (c) => {
     const { settings, version } = await c.req.json<{ settings: Settings; version: number }>();
     return c.json({ version: await saveSettings(db, settings, version) });
+  });
+
+  /** Lists from an Excel file, which the browser has read and checked. All of it is saved, or nothing. */
+  app.post('/api/import', async (c) => {
+    const { settings, version, customers, catalogue } = await c.req.json<{ settings: Settings | null; version: number; customers: Customer[]; catalogue: CatalogueItem[] }>();
+    if (!Array.isArray(customers) || !Array.isArray(catalogue)) throw new Problem(400, 'The request isn’t valid');
+    const next = await db.transaction(async (tx) => {
+      const saved = settings ? await saveSettings(tx, settings, version) : version;
+      for (const customer of customers) await saveCustomer(tx, customer);
+      for (const item of catalogue) await saveCatalogueItem(tx, item);
+      return saved;
+    });
+    return c.json({ version: next });
   });
 
   app.get('/api/users', async (c) => c.json(await listUsers(db)));

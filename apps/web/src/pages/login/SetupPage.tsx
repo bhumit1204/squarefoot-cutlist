@@ -3,6 +3,7 @@ import { Button } from '../../components/Button';
 import { LoginField } from '../../components/LoginField';
 import { Notice } from '../../components/Notice';
 import { TextField } from '../../components/TextField';
+import { goTo } from '../../routes';
 import { api } from '../../state/api';
 import { useAction } from '../../state/useAction';
 import { WelcomeFrame } from './WelcomeFrame';
@@ -31,6 +32,8 @@ export function SetupPage({ canSetUp, onDone }: { canSetUp: boolean; onDone: () 
           event.preventDefault();
           void run(async () => {
             await api('POST', '/setup', { name, username, password });
+            // Straight to the guide, this one time
+            goTo('guide');
             onDone();
           });
         }}
