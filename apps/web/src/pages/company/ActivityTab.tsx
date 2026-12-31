@@ -4,7 +4,7 @@ import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
-import { TextField } from '../../components/TextField';
+import { SearchField } from '../../components/SearchField';
 import { dateAndTime } from '../../format';
 import { api, messageOf } from '../../state/api';
 
@@ -24,7 +24,7 @@ export function ActivityTab() {
   return (
     <Card title="Activity" description="Who did what, for more than a year. The last 300 are shown. Work on the same job is listed once a day.">
       <div className="stack">
-        <TextField label="Find" hint="A person, customer or number" value={search} onChange={setSearch} />
+        <SearchField hint="A person, customer or number" value={search} onChange={setSearch} />
         <DataTable caption="Activity" columns={COLUMNS} lined>
           {shown.map((e, i) => (
             <tr key={i}>

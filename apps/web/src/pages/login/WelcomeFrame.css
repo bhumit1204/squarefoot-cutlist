@@ -1,26 +1,86 @@
 .welcome {
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   min-height: 100vh;
-  padding: var(--space-4);
+  background: var(--color-surface);
+}
+
+.welcome--plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Squares as on drawing paper, the same as behind the sales on Home */
+.welcome__drawing {
+  display: grid;
+  padding: var(--space-6);
+  background-color: var(--color-brand);
+  background-image: linear-gradient(var(--color-brand-raised) 1px, transparent 1px), linear-gradient(90deg, var(--color-brand-raised) 1px, transparent 1px);
+  background-position: center;
+  background-size: 32px 32px;
+  place-items: center;
+}
+
+.welcome__drawing svg {
+  width: min(100%, 520px);
+  max-height: 78vh;
+}
+
+.welcome__lines {
+  fill: none;
+  stroke: var(--color-on-brand);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.welcome__lines .welcome__fill {
+  fill: var(--color-on-brand-accent);
+  fill-opacity: 0.18;
+}
+
+.welcome__sizes {
+  fill: none;
+  stroke: var(--color-on-brand-muted);
+}
+
+.welcome__sizes text {
+  fill: var(--color-on-brand-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  stroke: none;
+}
+
+.welcome__side {
+  display: grid;
+  padding: var(--space-5);
+  place-items: center;
+}
+
+.welcome__form {
+  width: 100%;
+  max-width: 380px;
 }
 
 .welcome .logo {
-  width: 220px;
+  width: 196px;
+  margin-bottom: var(--space-4);
 }
 
-.welcome__card {
-  width: 100%;
-  max-width: 420px;
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
+@media (max-width: 860px) {
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
 
-.welcome__title {
-  font-size: var(--font-size-xl);
+  .welcome--plain {
+    grid-template-rows: 1fr;
+  }
+
+  .welcome__drawing {
+    height: 168px;
+    padding: var(--space-3);
+  }
+
+  .welcome__drawing svg {
+    height: 144px;
+  }
 }

@@ -184,6 +184,17 @@ Do the Supabase steps first and make the owner's login from your computer, as no
 - The step bar at the top goes through Job, Cut list, Sheets and Quotation.
 - The summary bar at the bottom of those screens shows products, panels, sheets and the total with GST. The total uses the pricing chosen on the Quotation screen. The figures fade for a moment while a change is worked out, and the bar says why if there is no total.
 
+## Home screen
+
+The app opens here, except for staff who only look after the products. Everyone sees only the parts their rights allow.
+
+- **Billed this month**, next to the five months before, for the owner, once there is a bill. Bills count with GST and by their date. Cancelled bills are left out.
+- **Work in hand:** how many jobs are at each stage of the Work screen.
+- **Needs attention:** jobs that are late or promised soon, quotations without an answer, bills that aren't fully paid after 15 days, and boards and sunmica below their alert level.
+- **Last worked on** opens a job again with one tap.
+
+The job that is open stays in the menu, under the other screens. Its four steps are at the top of its own screens.
+
 ## Setup screen
 
 For the owner, so staff don't see it. It has the materials, prices, rules and the common sizes offered on the Job screen. In the code it is `settings`.
@@ -386,8 +397,9 @@ Everyone changes their own password by clicking their name in the menu.
 
 Plain CSS, all under `apps/web/src`.
 
-- `styles/tokens.css` holds every colour, size, space and shadow. Change it to restyle the whole app, including the printouts. The palette is deep green with warm neutrals.
+- `styles/tokens.css` holds every colour, size, space and shadow. Change it to restyle the whole app, including the printouts. The palette is the green of the logo with light neutrals.
 - `styles/base.css` has the reset, typography and layout helpers, and `styles/print.css` the shared print rules.
+- The font is Geist (SIL Open Font License), from `@fontsource-variable/geist`. It comes with the app, so it looks the same on every computer. Hindi uses a font of the computer.
 - Each component has its own `.css` file beside it, with BEM-style class names.
 - The Style guide page shows the shared components together. It appears with `pnpm dev` only, not in the client build.
 - The logo is traced from the client's image into `packages/core/src/logo.ts`, so it is sharp at any size on screen and in PDFs. The login, quotations, bills and receipts show it with the tagline, and the menu without. `apps/web/public` has the icons for the browser tab and the home screen.

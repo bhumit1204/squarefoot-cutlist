@@ -7,19 +7,34 @@
   color-scheme: light;
 
   /* Surfaces and lines */
-  --color-page: #efebe3;
+  --color-page: #f4f6f4;
   --color-surface: #ffffff;
-  --color-surface-hover: #f3f0ea;
-  --color-border: #ddd6c9;
-  --color-border-strong: #7f7a6f;
+  --color-surface-hover: #eff3f0;
+  --color-border: #e1e7e3;
+  /* Around buttons, where the text already shows what it is */
+  --color-border-button: #ccd6d0;
+  /* Around fields, dark enough to see where to type */
+  --color-border-strong: #84918a;
 
   /* Text */
-  --color-text: #18202b;
-  --color-text-muted: #5c5a54;
+  --color-text: #13201b;
+  --color-text-muted: #56635d;
   --color-text-on-accent: #ffffff;
 
-  /* The green of the logo */
-  --color-brand: #16382c;
+  /* The green of the logo, with text and lines on it. Only where something should stand out. */
+  --color-brand: #12352a;
+  --color-brand-raised: #1d4a3b;
+  --color-brand-line: #2c5a4a;
+  --color-on-brand: #ffffff;
+  --color-on-brand-muted: #a9c5ba;
+  --color-on-brand-accent: #7fd6b4;
+
+  /* How far a job is, from light to dark */
+  --color-stage-1: #b9c6bf;
+  --color-stage-2: #8fcdb8;
+  --color-stage-3: #4ea98d;
+  --color-stage-4: #1b7d67;
+  --color-stage-5: #12352a;
 
   /* Accent, for buttons and links */
   --color-accent: #0b6b58;
@@ -27,10 +42,11 @@
   --color-accent-soft: #e0f1ec;
 
   /* Sidebar */
-  --color-sidebar: #10332d;
-  --color-sidebar-text: #bfd3cd;
-  --color-sidebar-hover: #1b473f;
-  --color-sidebar-active: #0f7f69;
+  --color-sidebar: #fbfcfb;
+  --color-sidebar-text: #43514a;
+  --color-sidebar-hover: #edf2ee;
+  --color-sidebar-active: #dff0ea;
+  --color-sidebar-active-text: #085546;
 
   /* Icons in the summary cards, each on its soft shade */
   --color-icon-blue: #1f5fc4;
@@ -43,7 +59,7 @@
   --color-icon-violet-soft: #ebe4fc;
 
   /* Status. The soft shades are backgrounds for text in the main shade. */
-  --color-success: #1e7f43;
+  --color-success: #197a3e;
   --color-success-soft: #e8f5ed;
   --color-warning: #9a5b00;
   --color-warning-soft: #fdf3e1;
@@ -52,7 +68,7 @@
   --color-error-soft: #fcebea;
 
   /* Sheet drawings: waste, between and around the panels */
-  --color-sheet-waste: #e2ddd3;
+  --color-sheet-waste: #dfe4e0;
 
   /*
    * One colour per product in the drawings, in this order. Neighbours stay apart for
@@ -66,23 +82,24 @@
   --color-product-6: #008a17;
   --color-product-7: #6a4ce2;
   --color-product-8: #ec4647;
-  --color-product-other: #7f7a6f;
+  --color-product-other: #7c8781;
 
   /* Across the quotation and bill */
   --color-watermark: rgb(179 38 30 / 0.13);
 
   /* Type */
-  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Geist Variable', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-xs: 0.75rem; /* 12px */
   --font-size-sm: 0.875rem; /* 14px */
   --font-size-md: 1rem; /* 16px */
   --font-size-lg: 1.25rem; /* 20px */
   --font-size-xl: 1.75rem; /* 28px */
-  --font-size-2xl: 2.125rem; /* 34px */
-  --font-weight-heavy: 750;
+  --font-size-2xl: 1.875rem; /* 30px */
+  --font-size-3xl: 2.75rem; /* 44px */
+  --font-weight-heavy: 650;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
-  --font-weight-bold: 650;
+  --font-weight-bold: 600;
   --line-height-tight: 1.25;
   --line-height-body: 1.5;
 
@@ -99,10 +116,11 @@
   --radius-control: 8px;
   --radius-card: 12px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(24 32 43 / 0.06), 0 4px 16px rgb(24 32 43 / 0.06);
+  --shadow-card: 0 1px 2px rgb(18 53 42 / 0.05);
+  --shadow-raised: 0 1px 2px rgb(18 53 42 / 0.06), 0 8px 24px rgb(18 53 42 / 0.1);
 
-  --shadow-dialog: 0 8px 40px rgb(24 32 43 / 0.24);
-  --color-backdrop: rgb(24 32 43 / 0.45);
+  --shadow-dialog: 0 24px 64px rgb(10 30 24 / 0.28);
+  --color-backdrop: rgb(10 30 24 / 0.5);
 
   /* Focus and motion */
   --focus-ring: 2px solid var(--color-accent);

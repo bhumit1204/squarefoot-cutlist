@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { DataTable, type Column } from '../../components/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { TextField } from '../../components/TextField';
+import { SearchField } from '../../components/SearchField';
 import { longDate, rupees } from '../../format';
 import { goTo, pageLink } from '../../routes';
 import { OpenJobDialog } from '../job/OpenJobDialog';
@@ -46,7 +46,7 @@ export function PaymentsTab({ payments, jobs }: { payments: Payment[]; jobs: Job
         {payments.length === 0 ? <EmptyState title="No payments yet">Record the first one here, or from a bill.</EmptyState> : (
           <>
             <div className="billing__tools no-print">
-              <TextField label="Find" hint="Number, customer, phone, job or note" value={search} onChange={setSearch} />
+              <SearchField hint="Number, customer, phone, job or note" value={search} onChange={setSearch} />
             </div>
             <DataTable caption="Payments" columns={COLUMNS} lined>
               {shown.map((p) => (

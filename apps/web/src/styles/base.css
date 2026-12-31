@@ -56,11 +56,12 @@ h3 {
 h1 {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-heavy);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 h2 {
-  font-size: var(--font-size-lg);
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
 }
 
 h3 {
@@ -70,6 +71,10 @@ h3 {
 /* Digits of equal width, so that columns of numbers line up */
 table {
   font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-accent-soft);
 }
 
 /* Focus: one clear ring everywhere, for keyboard users */
@@ -124,7 +129,9 @@ table {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::backdrop {
+    animation: none !important;
     transition: none !important;
   }
 }

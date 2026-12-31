@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: var(--space-6) var(--space-6) 0;
+  padding: var(--space-6) var(--space-7) 0;
 }
 
 /* Focused by code after a page change, so a ring around the whole page isn't useful. */

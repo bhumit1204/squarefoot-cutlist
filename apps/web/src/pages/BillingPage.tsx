@@ -8,7 +8,7 @@ import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { Switch } from '../components/Switch';
 import { Tabs } from '../components/Tabs';
-import { TextField } from '../components/TextField';
+import { SearchField } from '../components/SearchField';
 import { documentNumber, longDate, rupees, wholeRupees } from '../format';
 import { goTo, pageLink, usePagePart } from '../routes';
 import { useSession } from '../state/SessionContext';
@@ -105,7 +105,7 @@ function DocumentList({ kind, all }: { kind: DocumentKind; all: DocumentSummary[
   return (
     <Card>
       <div className="billing__tools no-print">
-        <TextField label="Find" hint="Number, customer, phone or job" value={search} onChange={setSearch} />
+        <SearchField hint="Number, customer, phone or job" value={search} onChange={setSearch} />
         {all.some((d) => d.demo) && <Switch label="Show those from the demo" checked={showDemo} onChange={setShowDemo} />}
       </div>
       <DataTable caption={NAMES[kind][1]} columns={COLUMNS} lined>

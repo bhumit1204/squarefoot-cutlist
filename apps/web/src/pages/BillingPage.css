@@ -1,6 +1,6 @@
 .billing__tools {
   display: grid;
-  grid-template-columns: minmax(0, 340px) auto;
+  grid-template-columns: minmax(0, 380px) auto;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -44,5 +44,5 @@
   border: 0;
   color: var(--color-accent);
   cursor: pointer;
-  text-decoration: underline;
+  font-weight: var(--font-weight-medium);
 }

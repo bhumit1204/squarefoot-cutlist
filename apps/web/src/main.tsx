@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 // Tokens and base first, so component styles can build on them. Print last, so it wins.
+import '@fontsource-variable/geist';
 import './styles/tokens.css';
 import './styles/base.css';
 import { App } from './App';

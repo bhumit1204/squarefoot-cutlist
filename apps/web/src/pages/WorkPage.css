@@ -6,10 +6,6 @@
   gap: var(--space-4);
 }
 
-.work__tools .field {
-  flex: 0 1 340px;
-}
-
 /* All stages next to each other. It scrolls sideways if the screen is too narrow. */
 .work__board {
   display: grid;
@@ -23,16 +19,37 @@
   align-self: start;
   padding: var(--space-3);
   background: var(--color-surface-hover);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-top: 4px solid;
+  border-radius: var(--radius-control);
+}
+
+.work__column--enquiry {
+  border-color: var(--color-stage-1);
+}
+
+.work__column--quoted {
+  border-color: var(--color-stage-2);
+}
+
+.work__column--confirmed {
+  border-color: var(--color-stage-3);
+}
+
+.work__column--making {
+  border-color: var(--color-stage-4);
+}
+
+.work__column--ready {
+  border-color: var(--color-stage-5);
 }
 
 .work__heading {
-  font-size: var(--font-size-md);
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
 }
 
 .work__count {
-  margin-left: var(--space-1);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-normal);
 }
@@ -44,9 +61,26 @@
 }
 
 .work__job {
+  overflow: hidden;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--color-border);
+  transition: box-shadow var(--transition);
+}
+
+.work__job:hover {
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-raised);
+}
+
+/* The card cuts off what is outside it */
+.work__job :focus-visible {
+  outline-offset: -3px;
+}
+
+.work__empty {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .work__open {
@@ -73,6 +107,7 @@
 .work__customer,
 .work__detail {
   max-width: 100%;
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
 }
 

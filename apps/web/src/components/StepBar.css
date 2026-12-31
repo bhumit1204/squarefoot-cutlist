@@ -11,74 +11,64 @@
 .step-bar__list {
   display: flex;
   flex-wrap: wrap;
-  row-gap: var(--space-2);
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
   list-style: none;
-}
-
-.step-bar__item {
-  display: flex;
-  align-items: center;
-}
-
-/* The line between two steps */
-.step-bar__item:not(:first-child)::before {
-  width: var(--space-6);
-  height: 2px;
-  margin: 0 var(--space-2);
-  background: var(--color-border-strong);
-  content: '';
 }
 
 .step-bar__link {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  border-radius: var(--radius-pill);
+  min-height: 34px;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border-radius: var(--radius-control);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
+  transition: background-color var(--transition);
 }
 
-.step-bar__link:hover,
-.step-bar__link--current {
+.step-bar__link:hover {
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
-.step-bar__link--current {
-  font-weight: var(--font-weight-bold);
+.step-bar__link--current,
+.step-bar__link--current:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
 }
 
 .step-bar__number {
   display: grid;
-  width: 28px;
-  height: 28px;
-  background: var(--color-surface);
-  border: 2px solid var(--color-border-strong);
+  width: 22px;
+  height: 22px;
+  background: var(--color-surface-hover);
   border-radius: 50%;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   place-items: center;
 }
 
 .step-bar__link--past .step-bar__number {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
 }
 
 .step-bar__link--current .step-bar__number {
   background: var(--color-accent);
-  border-color: var(--color-accent);
   color: var(--color-text-on-accent);
 }
 
 @media (max-width: 560px) {
-  .step-bar__item:not(:first-child)::before {
-    width: var(--space-2);
-    margin: 0 var(--space-1);
-  }
-
   .step-bar__link {
     gap: var(--space-1);
+    padding: 0 6px 0 var(--space-1);
   }
 }

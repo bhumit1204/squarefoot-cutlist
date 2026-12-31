@@ -5,6 +5,7 @@ import { CompanyPage } from './pages/CompanyPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { CutListPage } from './pages/CutListPage';
 import { GuidePage } from './pages/GuidePage';
+import { HomePage } from './pages/HomePage';
 import { ImportPage } from './pages/ImportPage';
 import { JobPage } from './pages/JobPage';
 import { PurchasePage } from './pages/PurchasePage';
@@ -18,7 +19,7 @@ import { StyleGuidePage } from './pages/StyleGuidePage';
 import { WorkPage } from './pages/WorkPage';
 import { useSession } from './state/SessionContext';
 
-export type PageId = 'job' | 'cut-list' | 'sheets' | 'quotation' | 'work' | 'customers' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'purchase' | 'import' | 'guide' | 'style-guide';
+export type PageId = 'home' | 'job' | 'cut-list' | 'sheets' | 'quotation' | 'work' | 'customers' | 'billing' | 'stock' | 'reports' | 'company' | 'settings' | 'stickers' | 'purchase' | 'import' | 'guide' | 'style-guide';
 
 interface Page {
   id: PageId;
@@ -30,6 +31,8 @@ interface Page {
   staffTitle?: { without: Right | 'owner'; title: string };
 }
 
+/** Where everyone starts, except those who only look after the products. */
+const HOME: Page = { id: 'home', title: 'Home', component: HomePage, rights: ['jobs', 'cutting', 'quotations', 'bills', 'payments', 'stock'] };
 /** The steps of a job, in the order the work is done. */
 export const JOB_PAGES: Page[] = [
   { id: 'job', title: 'Job', component: JobPage, rights: ['jobs'] },
@@ -39,6 +42,7 @@ export const JOB_PAGES: Page[] = [
 ];
 /** About the business as a whole. */
 export const BUSINESS_PAGES: Page[] = [
+  HOME,
   { id: 'work', title: 'Work', component: WorkPage, rights: ['jobs', 'cutting', 'quotations', 'bills'] },
   { id: 'customers', title: 'Customers', component: CustomersPage, rights: ['jobs', 'quotations', 'bills'] },
   { id: 'billing', title: 'Billing', component: BillingPage, rights: ['quotations', 'bills', 'cancelBills', 'payments'] },
@@ -58,7 +62,8 @@ const OTHER_PAGES: Page[] = [
   { id: 'guide', title: 'Guided setup', component: GuidePage, rights: [] },
 ];
 
-const PAGES = [...JOB_PAGES, ...BUSINESS_PAGES, ...OTHER_PAGES];
+// Home first, as it is shown when the address names nothing else
+const PAGES = [HOME, ...JOB_PAGES, ...BUSINESS_PAGES, ...OTHER_PAGES];
 
 /** The steps of a job, with the short names used in the step bar. */
 export const STEPS: { id: PageId; label: string }[] = [

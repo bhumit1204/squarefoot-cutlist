@@ -1,9 +1,11 @@
 .customers__find {
-  max-width: 340px;
   margin-bottom: var(--space-5);
 }
 
 .customers__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
   font-weight: var(--font-weight-medium);
 }
 

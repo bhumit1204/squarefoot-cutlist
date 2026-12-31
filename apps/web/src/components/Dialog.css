@@ -10,6 +10,17 @@
   color: var(--color-text);
 }
 
+.dialog[open] {
+  animation: dialog-in 160ms ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
 .dialog--wide {
   width: min(980px, calc(100vw - 2 * var(--space-4)));
 }
@@ -33,4 +44,6 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
 }

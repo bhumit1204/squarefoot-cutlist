@@ -49,15 +49,34 @@
 }
 
 .data-table .button {
-  padding: 0 var(--space-2);
+  padding: 0 10px;
+}
+
+.data-table--lined .button {
+  min-height: 34px;
 }
 
 .data-table--lined td {
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
+  padding-top: 10px;
+  padding-bottom: 10px;
   border-top: 1px solid var(--color-border);
   font-size: var(--font-size-sm);
   vertical-align: middle;
+  transition: background-color var(--transition);
+}
+
+.data-table--lined tbody tr:hover td {
+  background: var(--color-surface-hover);
+}
+
+/* The underline comes with the mouse. Colour and weight show that it is a link. */
+.data-table a:not(.button) {
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.data-table a:not(.button):hover {
+  text-decoration: underline;
 }
 
 .data-table__cell--numeric {

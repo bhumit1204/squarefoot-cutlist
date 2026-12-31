@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react';
 import { Logo } from '../../components/Logo';
 import './WelcomeFrame.css';
+import { WelcomeDrawing } from './WelcomeDrawing';
 
-/** One card in the middle, for the screens before the app itself. */
-export function WelcomeFrame({ title, children }: { title: string; children: ReactNode }) {
+/** For the screens before the app itself. @param plain without the drawing, for what is only there for a moment */
+export function WelcomeFrame({ title, plain, children }: { title: string; plain?: boolean; children: ReactNode }) {
   return (
-    <main className="welcome">
-      <Logo kind="full" />
-      <div className="welcome__card stack">
-        <h1 className="welcome__title">{title}</h1>
-        {children}
+    <main className={`welcome${plain ? ' welcome--plain' : ''}`}>
+      {!plain && <WelcomeDrawing />}
+      <div className="welcome__side">
+        <div className="welcome__form stack">
+          <Logo kind="full" />
+          <h1 className="welcome__title">{title}</h1>
+          {children}
+        </div>
       </div>
     </main>
   );

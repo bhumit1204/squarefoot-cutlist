@@ -17,7 +17,7 @@ export function FindButton() {
   }, []);
   return (
     <>
-      <button type="button" className="sidebar__link sidebar__find" aria-keyshortcuts="Control+K" onClick={() => setIsOpen(true)}>
+      <button type="button" className="sidebar__find" aria-keyshortcuts="Control+K" onClick={() => setIsOpen(true)}>
         <LineIcon name="search" />
         Find
         <span className="sidebar__key" aria-hidden="true">Ctrl K</span>

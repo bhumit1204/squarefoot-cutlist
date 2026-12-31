@@ -1,6 +1,9 @@
 import './LineIcon.css';
 
 const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z',
+  cabinet: 'M5 3h14v18H5zM12 3v18M9.5 11v2.5M14.5 11v2.5',
+  rupee: 'M7 4h10M7 9h10M7 14h3a5 5 0 0 0 0-10M7 14l7 6',
   bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   building: 'M4 21V5l8-2v18M12 9h8v12M3 21h18M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2',
   box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',

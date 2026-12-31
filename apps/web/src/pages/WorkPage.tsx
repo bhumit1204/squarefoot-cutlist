@@ -10,7 +10,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
 import { Tabs } from '../components/Tabs';
-import { TextField } from '../components/TextField';
+import { SearchField } from '../components/SearchField';
 import { longDate } from '../format';
 import { goTo, usePagePart } from '../routes';
 import { api, messageOf } from '../state/api';
@@ -74,7 +74,7 @@ export function WorkPage() {
         >
           <div className="stack">
             <div className="work__tools no-print">
-              <TextField label="Find" hint="Job, customer, phone or note" value={search} onChange={setSearch} />
+              <SearchField hint="Job, customer, phone or note" value={search} onChange={setSearch} />
               {!showsFinished && <p role="status">{waiting === 0 ? 'Nothing is late or waiting.' : `${waiting} ${waiting === 1 ? 'job needs' : 'jobs need'} your attention.`}</p>}
             </div>
             {showsFinished ? <Finished jobs={finished} onOpen={setOpenId} /> : (
@@ -104,8 +104,9 @@ function Column({ stage, jobs, today, busy, onOpen, onNext }: {
   // A quotation is made in the job itself, so nobody has to say that there is one.
   const next = stage === 'enquiry' ? 'confirmed' : nextStage(stage)!;
   return (
-    <section className="work__column" aria-label={STAGE_NAMES[stage]}>
+    <section className={`work__column work__column--${stage}`} aria-label={STAGE_NAMES[stage]}>
       <h2 className="work__heading">{STAGE_NAMES[stage]} <span className="work__count">{jobs.length}</span></h2>
+      {jobs.length === 0 && <p className="work__empty">None</p>}
       <ul className="work__list">
         {jobs.map((job) => {
           const attention = attentionFor(job, today);

@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { Avatar } from '../components/Avatar';
 import { Button, LinkButton } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable, type Column } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { Notice } from '../components/Notice';
 import { PageHeader } from '../components/PageHeader';
-import { TextField } from '../components/TextField';
+import { SearchField } from '../components/SearchField';
 import { rupees } from '../format';
 import { goTo, pageLink, usePagePart } from '../routes';
 import { useJob } from '../state/JobContext';
@@ -77,12 +78,12 @@ function List() {
       {customers.length === 0 ? <EmptyState title="No customers yet">Add one here, or type a name in a new job.</EmptyState> : (
         <Card>
           <div className="customers__find no-print">
-            <TextField label="Find" hint="Name, phone, address or GSTIN" value={search} onChange={setSearch} />
+            <SearchField hint="Name, phone, address or GSTIN" value={search} onChange={setSearch} />
           </div>
           <DataTable caption="Customers" columns={columns} lined>
             {shown.map((c) => (
               <tr key={c.id}>
-                <td><a className="customers__name" href={pageLink('customers', c.id)}>{c.name}</a></td>
+                <td><a className="customers__name" href={pageLink('customers', c.id)}><Avatar name={c.name} />{c.name}</a></td>
                 <td className="customers__phone">{c.phone || '–'}</td>
                 <td>{[c.address.split('\n').filter(Boolean).join(', '), c.stateCode && stateName(c.stateCode)].filter(Boolean).join(', ') || '–'}</td>
                 <td className="data-table__cell--numeric">{jobCount.get(c.id) ?? 0}</td>

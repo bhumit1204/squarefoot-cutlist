@@ -11,15 +11,16 @@
 
 .stepper__controls {
   display: grid;
-  grid-template-columns: var(--control-height) 56px var(--control-height);
+  grid-template-columns: var(--control-height) 52px var(--control-height);
   align-items: start;
   gap: var(--space-1);
+  width: fit-content;
 }
 
 .stepper__button {
   height: var(--control-height);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-button);
   border-radius: var(--radius-control);
   cursor: pointer;
   font-size: var(--font-size-lg);

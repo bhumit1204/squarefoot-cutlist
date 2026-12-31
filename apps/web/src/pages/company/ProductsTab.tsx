@@ -6,7 +6,7 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { DeleteButton } from '../../components/DeleteButton';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
-import { TextField } from '../../components/TextField';
+import { SearchField } from '../../components/SearchField';
 import { wholeRupees } from '../../format';
 import { pageLink } from '../../routes';
 import { api } from '../../state/api';
@@ -67,7 +67,7 @@ export function ProductsTab() {
           </EmptyState>
         ) : (
           <div className="stack">
-            {catalogue.length > 5 && <TextField label="Find" hint="Name or code" value={search} onChange={setSearch} />}
+            {catalogue.length > 5 && <SearchField hint="Name or code" value={search} onChange={setSearch} />}
             <DataTable caption="Products" columns={COLUMNS} lined>
               {matches.map((item, i) => (
                 <tr key={item.id}>

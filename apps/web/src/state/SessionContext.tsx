@@ -90,10 +90,10 @@ export function SessionGate({ children }: { children: (start: StartState) => Rea
   );
 
   switch (state.status) {
-    case 'loading': return <WelcomeFrame title="Opening…"><p role="status">Loading your jobs.</p></WelcomeFrame>;
+    case 'loading': return <WelcomeFrame title="Opening…" plain><p role="status">Loading your jobs.</p></WelcomeFrame>;
     case 'failed':
       return (
-        <WelcomeFrame title="No connection">
+        <WelcomeFrame title="No connection" plain>
           <p role="alert">{state.message}. Check the internet connection. In the office, also check that SquareFoot is running.</p>
           <Button variant="primary" onClick={() => { setState({ status: 'loading' }); void load(); }}>Try again</Button>
         </WelcomeFrame>
